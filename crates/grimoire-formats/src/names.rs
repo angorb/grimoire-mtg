@@ -78,7 +78,8 @@ impl NameIndex {
         Some((e.oracle_id.clone(), e.card_name.clone()))
     }
 
-    /// The closest names by edit distance, best first, one per card.
+    /// The closest names by edit distance, best first, one per card. Extra
+    /// cards (tokens, art cards and the like) are never suggested.
     pub fn fuzzy(&self, name: &str, limit: usize) -> Vec<Candidate> {
         let wanted: Vec<char> = normalize_name(name).chars().collect();
         if wanted.is_empty() {
@@ -86,6 +87,9 @@ impl NameIndex {
         }
         let mut scored: Vec<(u8, bool, usize)> = Vec::new();
         for (i, e) in self.entries.iter().enumerate() {
+            if e.is_extra {
+                continue;
+            }
             let longest = wanted.len().max(e.norm.len());
             // Too different in length to score 50 or more.
             if wanted.len().abs_diff(e.norm.len()) * 2 > longest {
@@ -119,7 +123,7 @@ impl NameIndex {
     }
 
     /// Cards whose name contains every word typed (for the review screen's
-    /// card picker), shortest names first.
+    /// card picker), shortest names first. Extra cards are left out.
     pub fn containing(&self, text: &str, limit: usize) -> Vec<Candidate> {
         let norm = normalize_name(text);
         let words: Vec<&str> = norm.split(' ').filter(|w| !w.is_empty()).collect();
@@ -128,6 +132,9 @@ impl NameIndex {
         }
         let mut hits: Vec<(bool, usize, usize)> = Vec::new();
         for (i, e) in self.entries.iter().enumerate() {
+            if e.is_extra {
+                continue;
+            }
             let s: String = e.norm.iter().collect();
             if words.iter().all(|w| s.contains(w)) {
                 hits.push((e.is_extra, e.norm.len(), i));
@@ -211,6 +218,13 @@ mod tests {
             name("vault", "Lim-Dûl's Vault", "Lim-Dûl's Vault", false, false),
             name("goblin-token", "Goblin", "Goblin", false, true),
             name("helix", "Lightning Helix", "Lightning Helix", false, false),
+            name(
+                "bolt-art",
+                "Lightning Bolt // Lightning Bolt",
+                "Lightning Bolt // Lightning Bolt",
+                false,
+                true,
+            ),
         ])
     }
 
@@ -247,6 +261,20 @@ mod tests {
         assert_eq!(
             ix.loose("ICE").map(|(_, n)| n).as_deref(),
             Some("Fire // Ice")
+        );
+    }
+
+    #[test]
+    fn extras_are_never_suggested() {
+        let ix = index();
+        let ids = |c: Vec<Candidate>| c.into_iter().map(|c| c.oracle_id).collect::<Vec<_>>();
+        assert!(!ids(ix.fuzzy("Lightnig Blot", 10)).contains(&"bolt-art".to_owned()));
+        assert!(!ids(ix.containing("bolt", 10)).contains(&"bolt-art".to_owned()));
+        assert!(ix.fuzzy("Goblim", 10).is_empty());
+        // An exact name still finds an extra card.
+        assert_eq!(
+            ix.loose("goblin").map(|(id, _)| id).as_deref(),
+            Some("goblin-token")
         );
     }
 
