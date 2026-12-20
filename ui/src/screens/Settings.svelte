@@ -5,6 +5,7 @@
     type AppError,
     type AppInfo,
     type Folder,
+    type ImageCacheUsage,
     type Settings_Serialize as Settings,
   } from "../lib/bindings";
   import { describeError, unwrap } from "../lib/api";
@@ -15,10 +16,14 @@
   let { info, onchange }: { info: AppInfo; onchange?: (s: Settings) => void } = $props();
   let settings = $state<Settings | null>(null);
   let error = $state<AppError | null>(null);
+  let imageUsage = $state<ImageCacheUsage | null>(null);
+
+  const CACHE_CAPS_MB = [512, 1024, 2048, 4096, 8192];
 
   onMount(async () => {
     try {
       settings = await unwrap(commands.getSettings());
+      imageUsage = await unwrap(commands.imageCacheUsage());
     } catch (e) {
       error = describeError(e);
     }
@@ -29,6 +34,23 @@
     try {
       settings = await unwrap(commands.saveSettings($state.snapshot(settings)));
       onchange?.(settings);
+    } catch (e) {
+      error = describeError(e);
+    }
+  }
+
+  async function saveCap() {
+    await save();
+    try {
+      imageUsage = await unwrap(commands.imageCacheUsage());
+    } catch (e) {
+      error = describeError(e);
+    }
+  }
+
+  async function clearImages() {
+    try {
+      imageUsage = await unwrap(commands.clearImageCache());
     } catch (e) {
       error = describeError(e);
     }
@@ -140,6 +162,25 @@
   {/if}
 
   <h2>Storage</h2>
+  {#if settings}
+    <label>
+      Card image cache limit
+      <select bind:value={settings.image_cache_cap_mb} onchange={saveCap}>
+        {#each CACHE_CAPS_MB as mb (mb)}
+          <option value={mb}>{formatBytes(mb * 1024 * 1024)}</option>
+        {/each}
+      </select>
+    </label>
+  {/if}
+  {#if imageUsage}
+    <div class="check">
+      <span>
+        Images use {formatBytes(imageUsage.bytes ?? 0)} ({formatCount(imageUsage.files ?? 0)} files).
+        The oldest are removed when the limit is reached.
+      </span>
+      <button onclick={clearImages} disabled={imageUsage.files === 0}>Clear image cache</button>
+    </div>
+  {/if}
   <dl>
     {#each folders as folder (folder.id)}
       <dt>{folder.label}</dt>

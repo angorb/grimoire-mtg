@@ -35,6 +35,17 @@ export const commands = {
 	cancelDataJob: (options?: InvokeOptions) => __TAURI_INVOKE<void>("cancel_data_job", undefined, options),
 	/** Checks Scryfall for newer card data now ("Check now", DATA-07). One API call. */
 	checkForUpdates: (options?: InvokeOptions) => typedError<UpdateCheck_Serialize, AppError>(__TAURI_INVOKE("check_for_updates", undefined, options)),
+	/** How much the image cache holds. */
+	imageCacheUsage: (options?: InvokeOptions) => typedError<ImageCacheUsage, AppError>(__TAURI_INVOKE("image_cache_usage", undefined, options)),
+	/** Deletes cached images (pinned ones stay). */
+	clearImageCache: (options?: InvokeOptions) => typedError<ImageCacheUsage, AppError>(__TAURI_INVOKE("clear_image_cache", undefined, options)),
+	/**
+	 * Runs a search, or returns another page of the last one (SRCH-01..09). Query
+	 * mistakes come back as `problems`, not as an error.
+	 */
+	search: (request: SearchRequest_Deserialize, options?: InvokeOptions) => typedError<SearchResponse_Serialize, AppError>(__TAURI_INVOKE("search", { request }, options)),
+	/** Adds a facet's term to the query, or removes it if already there (SRCH-05). */
+	toggleFacet: (query: string, term: string, options?: InvokeOptions) => __TAURI_INVOKE<string>("toggle_facet", { query, term }, options),
 };
 
 /** Events */
@@ -163,6 +174,11 @@ export type DataStatus = DataStatus_Serialize | DataStatus_Deserialize;
 /**  Everything the UI needs to decide between first run and the main screens. */
 export type DataStatus_Deserialize = {
 	installed?: InstalledData_Deserialize | null,
+	/**
+	 *  Card data from an older version of Grimoire is present and must be
+	 *  rebuilt (from the cached download when possible).
+	 */
+	rebuild_needed: boolean,
 	last_check?: UpdateCheck_Deserialize | null,
 	job_running: boolean,
 };
@@ -170,8 +186,39 @@ export type DataStatus_Deserialize = {
 /**  Everything the UI needs to decide between first run and the main screens. */
 export type DataStatus_Serialize = {
 	installed: InstalledData_Serialize | null,
+	/**
+	 *  Card data from an older version of Grimoire is present and must be
+	 *  rebuilt (from the cached download when possible).
+	 */
+	rebuild_needed: boolean,
 	last_check: UpdateCheck_Serialize | null,
 	job_running: boolean,
+};
+
+/**
+ *  Deck-aware restriction (SRCH-09): format legality and, for Commander-style
+ *  formats, the commander's color identity.
+ */
+export type DeckRestriction = DeckRestriction_Serialize | DeckRestriction_Deserialize;
+
+/**
+ *  Deck-aware restriction (SRCH-09): format legality and, for Commander-style
+ *  formats, the commander's color identity.
+ */
+export type DeckRestriction_Deserialize = {
+	format?: Format | null,
+	/**  Color letters, e.g. `"GU"`; empty for colorless. */
+	identity?: string | null,
+};
+
+/**
+ *  Deck-aware restriction (SRCH-09): format legality and, for Commander-style
+ *  formats, the commander's color identity.
+ */
+export type DeckRestriction_Serialize = {
+	format: Format | null,
+	/**  Color letters, e.g. `"GU"`; empty for colorless. */
+	identity: string | null,
 };
 
 /**
@@ -180,11 +227,44 @@ export type DataStatus_Serialize = {
  */
 export type ExternalLink = "project" | "scryfall" | "fan_content_policy";
 
+export type FacetGroup = {
+	kind: FacetKind,
+	values: FacetValue[],
+};
+
+/**  The facet groups, in panel order. */
+export type FacetKind = "color" | "identity" | "type" | "subtype" | "mana_value" | "rarity" | "set" | "format" | "keyword" | "price";
+
+export type FacetValue = {
+	/**  Short machine value (`W`, `creature`, `mh3`…), e.g. for icons. */
+	value: string,
+	label: string,
+	/**  The query text this value adds. */
+	term: string,
+	/**  Distinct cards among the current results. */
+	count: number,
+	selected: boolean,
+};
+
 /**  Folders the user can open from Settings. */
 export type Folder = "data" | "cache" | "logs";
 
+/**
+ *  A play format with a Scryfall legality key.
+ * 
+ *  Commander and Brawl come first: they are Grimoire's priority formats (§13 Q3).
+ */
+export type Format = "commander" | "brawl" | "standardbrawl" | "standard" | "pioneer" | "modern" | "legacy" | "vintage" | "pauper" | "paupercommander" | "oathbreaker" | "historic" | "timeless" | "alchemy" | "explorer" | "gladiator" | "penny" | "duel" | "oldschool" | "premodern" | "predh" | "future";
+
 /**  Novice guidance level (HELP-01). */
 export type GuidanceLevel = "off" | "light" | "detailed";
+
+/**  Image cache size, for Settings (IMG-02). */
+export type ImageCacheUsage = {
+	files: number | null,
+	bytes: number | null,
+	pinned_bytes: number | null,
+};
 
 /**  Installed data, for the home screen and Settings (DATA-08). */
 export type InstalledData = InstalledData_Serialize | InstalledData_Deserialize;
@@ -210,6 +290,122 @@ export type InstalledData_Serialize = {
 /**  What the data job is doing, for the progress UI. */
 export type JobStep = "fetching_index" | "downloading_cards" | "downloading_rulings" | "fetching_sets" | "loading_sets" | "loading_cards" | "loading_rulings" | "indexing" | "finishing";
 
+/**
+ *  A query problem, with the range to underline in UTF-16 code units (what
+ *  JavaScript string indices count).
+ */
+export type QueryProblem = {
+	message: string,
+	start: number,
+	end: number,
+};
+
+/**  One row of results. */
+export type ResultItem = ResultItem_Serialize | ResultItem_Deserialize;
+
+/**  One row of results. */
+export type ResultItem_Deserialize = {
+	/**  Scryfall ID of the printing shown. */
+	printing_id: string,
+	oracle_id: string,
+	name: string,
+	mana_cost?: string | null,
+	cmc: number | null,
+	type_line: string,
+	oracle_text?: string | null,
+	power?: string | null,
+	toughness?: string | null,
+	loyalty?: string | null,
+	layout: string,
+	set_code: string,
+	set_name: string,
+	collector_number: string,
+	rarity: string,
+	price_usd?: number | null,
+	/**  Number of image faces (0 = no image, 2 = double-faced). */
+	image_faces: number,
+	/**  Matching printings of this card (1 in prints mode). */
+	matching_printings: number,
+};
+
+/**  One row of results. */
+export type ResultItem_Serialize = {
+	/**  Scryfall ID of the printing shown. */
+	printing_id: string,
+	oracle_id: string,
+	name: string,
+	mana_cost: string | null,
+	cmc: number | null,
+	type_line: string,
+	oracle_text: string | null,
+	power: string | null,
+	toughness: string | null,
+	loyalty: string | null,
+	layout: string,
+	set_code: string,
+	set_name: string,
+	collector_number: string,
+	rarity: string,
+	price_usd: number | null,
+	/**  Number of image faces (0 = no image, 2 = double-faced). */
+	image_faces: number,
+	/**  Matching printings of this card (1 in prints mode). */
+	matching_printings: number,
+};
+
+/**  One result per Oracle card, or every matching printing (SRCH-07). */
+export type ResultMode = "cards" | "prints";
+
+export type SearchRequest = SearchRequest_Serialize | SearchRequest_Deserialize;
+
+export type SearchRequest_Deserialize = {
+	query: string,
+	mode?: ResultMode,
+	sort?: SortKey,
+	descending?: boolean,
+	offset?: number,
+	limit?: number,
+	restrict?: DeckRestriction_Deserialize | null,
+};
+
+export type SearchRequest_Serialize = {
+	query: string,
+	mode: ResultMode,
+	sort: SortKey,
+	descending: boolean,
+	offset: number,
+	limit: number,
+	restrict: DeckRestriction_Serialize | null,
+};
+
+export type SearchResponse = SearchResponse_Serialize | SearchResponse_Deserialize;
+
+export type SearchResponse_Deserialize = {
+	/**  Non-empty when the query could not be run; results are then empty. */
+	problems: QueryProblem[],
+	/**  Results in the current mode. */
+	total: number,
+	/**  Distinct cards matched. */
+	card_total: number,
+	offset: number,
+	items: ResultItem_Deserialize[],
+	facets: FacetGroup[],
+	elapsed_ms: number | null,
+};
+
+export type SearchResponse_Serialize = {
+	/**  Non-empty when the query could not be run; results are then empty. */
+	problems: QueryProblem[],
+	/**  Results in the current mode. */
+	total: number,
+	/**  Distinct cards matched. */
+	card_total: number,
+	offset: number,
+	items: ResultItem_Serialize[],
+	facets: FacetGroup[],
+	elapsed_ms: number | null,
+};
+
 /**  All user-adjustable settings. */
 export type Settings = Settings_Serialize | Settings_Deserialize;
 
@@ -232,6 +428,9 @@ export type Settings_Serialize = {
 	/**  Image cache size cap in MiB (IMG-04). */
 	image_cache_cap_mb: number,
 };
+
+/**  Sort orders (SRCH-06), plus EDHREC popularity. */
+export type SortKey = "relevance" | "name" | "mana_value" | "color" | "rarity" | "released" | "price" | "popularity";
 
 /**  Color theme (NFR-05). */
 export type Theme = "system" | "light" | "dark";

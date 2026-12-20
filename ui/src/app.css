@@ -32,6 +32,7 @@
     --accent: #b99cf0;
     --accent-text: #15121b;
     --danger: #ff8a8f;
+    --set-icon-filter: invert(1);
   }
 }
 
@@ -44,6 +45,7 @@
   --accent: #b99cf0;
   --accent-text: #15121b;
   --danger: #ff8a8f;
+  --set-icon-filter: invert(1);
 }
 
 * {

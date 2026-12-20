@@ -14,11 +14,19 @@
 </script>
 
 <section aria-labelledby="first-run-title">
-  <h1 id="first-run-title">Setting up Grimoire</h1>
-  <p>
-    Grimoire works offline from Scryfall's card data. It downloads it once now (about 60 MB) and
-    keeps it up to date when you choose.
-  </p>
+  {#if cardData.status?.rebuild_needed}
+    <h1 id="first-run-title">Updating your card data</h1>
+    <p>
+      This version of Grimoire stores card data in a new format. It is rebuilding it now, reusing
+      the files it already downloaded when they are still current.
+    </p>
+  {:else}
+    <h1 id="first-run-title">Setting up Grimoire</h1>
+    <p>
+      Grimoire works offline from Scryfall's card data. It downloads it once now (about 60 MB) and
+      keeps it up to date when you choose.
+    </p>
+  {/if}
 
   {#if job.kind === "running"}
     <DataProgress />

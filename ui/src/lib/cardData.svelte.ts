@@ -40,7 +40,7 @@ export const STEP_LABELS: Record<JobStep, string> = {
   fetching_index: "Asking Scryfall for the latest files",
   downloading_cards: "Downloading cards",
   downloading_rulings: "Downloading rulings",
-  fetching_sets: "Downloading set list",
+  fetching_sets: "Downloading sets and symbols",
   loading_sets: "Building the card database",
   loading_cards: "Building the card database",
   loading_rulings: "Building the card database",

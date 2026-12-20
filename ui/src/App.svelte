@@ -4,15 +4,16 @@
   import { describeError, unwrap } from "./lib/api";
   import About from "./screens/About.svelte";
   import Home from "./screens/Home.svelte";
+  import Search from "./screens/Search.svelte";
   import Settings from "./screens/Settings.svelte";
   import ErrorBanner from "./lib/ErrorBanner.svelte";
   import FirstRun from "./screens/FirstRun.svelte";
   import { cardData } from "./lib/cardData.svelte";
   import type { AppError } from "./lib/bindings";
 
-  type Screen = "home" | "settings" | "about";
+  type Screen = "search" | "home" | "settings" | "about";
 
-  let screen = $state<Screen>("home");
+  let screen = $state<Screen>("search");
   let info = $state<AppInfo | null>(null);
   let error = $state<AppError | null>(null);
 
@@ -33,7 +34,8 @@
   });
 
   const nav: { id: Screen; label: string }[] = [
-    { id: "home", label: "Home" },
+    { id: "search", label: "Search" },
+    { id: "home", label: "Card data" },
     { id: "settings", label: "Settings" },
     { id: "about", label: "About" },
   ];
@@ -58,10 +60,14 @@
       <ErrorBanner {error} />
     {/if}
     {#if info}
-      {#if screen === "home"}
-        {#if cardData.status && !cardData.installed}
-          <FirstRun />
-        {:else if cardData.status}
+      {#if (screen === "home" || screen === "search") && cardData.status && !cardData.installed}
+        <FirstRun />
+      {:else if screen === "search"}
+        {#if cardData.status}
+          <Search />
+        {/if}
+      {:else if screen === "home"}
+        {#if cardData.status}
           <Home />
         {/if}
       {:else if screen === "settings"}
@@ -109,6 +115,7 @@
     color: var(--accent);
   }
   main {
-    padding: 1.5rem 2rem;
+    padding: 1.25rem 1.5rem;
+    min-width: 0;
   }
 </style>

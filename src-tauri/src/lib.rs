@@ -3,15 +3,19 @@
 mod commands;
 mod data;
 mod error;
+mod images;
 mod logging;
+mod search;
 mod state;
 
 use std::sync::Mutex;
+use std::sync::atomic::AtomicBool;
 use std::time::Duration;
 
 use anyhow::Context;
 use grimoire_core::AppPaths;
 use grimoire_db::{CardStore, UserDb};
+use grimoire_images::ImageCache;
 use grimoire_scryfall::{ClientConfig, ScryfallClient};
 use tauri::Manager;
 use tauri_specta::{ErrorHandlingMode, collect_commands, collect_events};
@@ -39,6 +43,10 @@ pub fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             data::start_data_job,
             data::cancel_data_job,
             data::check_for_updates,
+            data::image_cache_usage,
+            data::clear_image_cache,
+            search::search,
+            search::toggle_facet,
         ])
         .events(collect_events![data::DataJobEvent, data::UpdateStatusEvent])
 }
@@ -69,6 +77,9 @@ pub fn run() -> anyhow::Result<()> {
     let store = CardStore::new(&paths.card_db_dir()).context("opening the card data folder")?;
     let client =
         ScryfallClient::new(ClientConfig::default()).context("creating the HTTP client")?;
+    let cap_mb = user_db.settings().image_cache_cap_mb;
+    let images = ImageCache::open(&paths.image_cache_dir(), u64::from(cap_mb) << 20)
+        .context("opening the image cache")?;
     let smoke_test = std::env::var_os("GRIMOIRE_SMOKE_TEST").is_some();
     if smoke_test {
         std::thread::spawn(|| {
@@ -90,15 +101,27 @@ pub fn run() -> anyhow::Result<()> {
             paths,
             user_db: Mutex::new(user_db),
             card_db: Mutex::new(None),
+            card_db_outdated: AtomicBool::new(false),
+            searcher: Mutex::new(None),
+            searcher_load: Mutex::new(()),
             store,
             client,
+            images,
             smoke_test,
         })
         .manage(data::DataJob::default())
         .invoke_handler(builder.invoke_handler())
+        .register_asynchronous_uri_scheme_protocol(images::SCHEME, |ctx, request, responder| {
+            images::handle(
+                ctx.app_handle().clone(),
+                std::borrow::Cow::Owned(request.uri().path().to_owned()),
+                responder,
+            );
+        })
         .setup(move |app| {
             builder.mount_events(app)?;
             data::reopen_card_db(&app.state::<AppState>());
+            search::spawn_preload(app.handle().clone());
             data::spawn_launch_check(app.handle().clone());
             Ok(())
         })

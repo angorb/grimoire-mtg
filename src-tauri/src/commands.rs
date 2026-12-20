@@ -52,7 +52,14 @@ pub fn save_settings(state: State<'_, AppState>, settings: Settings) -> CmdResul
     })?;
     db.save_settings(&settings)
         .map_err(|e| AppError::new("Your settings could not be saved.", e))?;
-    Ok(db.settings())
+    let saved = db.settings();
+    if let Err(err) = state
+        .images
+        .set_cap(u64::from(saved.image_cache_cap_mb) << 20)
+    {
+        tracing::warn!(%err, "could not apply the image cache size limit");
+    }
+    Ok(saved)
 }
 
 /// Folders the user can open from Settings.

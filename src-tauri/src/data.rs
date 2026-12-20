@@ -95,6 +95,9 @@ pub struct InstalledData {
 #[derive(Debug, Clone, Serialize, specta::Type)]
 pub struct DataStatus {
     pub installed: Option<InstalledData>,
+    /// Card data from an older version of Grimoire is present and must be
+    /// rebuilt (from the cached download when possible).
+    pub rebuild_needed: bool,
     pub last_check: Option<UpdateCheck>,
     pub job_running: bool,
 }
@@ -186,10 +189,18 @@ pub fn reopen_card_db(state: &AppState) {
             None
         }
     };
+    // A current file that did not open is from an older schema: rebuild.
+    let outdated = opened.is_none() && matches!(state.store.current_path(), Ok(Some(_)));
+    state
+        .card_db_outdated
+        .store(outdated, std::sync::atomic::Ordering::Relaxed);
     if let Ok(mut slot) = state.card_db.lock() {
         // Drop the old connection before sweeping its file.
         *slot = None;
         *slot = opened;
+        if let Ok(mut searcher) = state.searcher.lock() {
+            *searcher = None;
+        }
     }
     match state.store.sweep() {
         Ok(0) => {}
@@ -203,6 +214,9 @@ pub fn reopen_card_db(state: &AppState) {
 pub fn data_status(state: State<'_, AppState>, job: State<'_, DataJob>) -> DataStatus {
     DataStatus {
         installed: installed(&state),
+        rebuild_needed: state
+            .card_db_outdated
+            .load(std::sync::atomic::Ordering::Relaxed),
         last_check: last_check(&state),
         job_running: job.cancel.lock().map(|c| c.is_some()).unwrap_or(false),
     }
@@ -268,6 +282,7 @@ async fn run_job(app: AppHandle, cancel: CancelFlag) {
     let event = match result {
         Ok(provenance) => {
             reopen_card_db(&state);
+            crate::search::spawn_preload(app.clone());
             let check = UpdateCheck {
                 checked_at: OffsetDateTime::now_utc(),
                 status: UpdateStatus::UpToDate,
@@ -347,4 +362,36 @@ pub fn spawn_launch_check(app: AppHandle) {
             Err(err) => tracing::warn!(error = %err.details, "launch update check failed"),
         }
     });
+}
+
+/// Image cache size, for Settings (IMG-02).
+#[derive(Debug, Clone, Serialize, specta::Type)]
+pub struct ImageCacheUsage {
+    pub files: f64,
+    pub bytes: f64,
+    pub pinned_bytes: f64,
+}
+
+/// How much the image cache holds.
+#[tauri::command]
+pub fn image_cache_usage(state: State<'_, AppState>) -> CmdResult<ImageCacheUsage> {
+    let u = state
+        .images
+        .usage()
+        .map_err(|e| AppError::new("The image cache could not be read.", e))?;
+    Ok(ImageCacheUsage {
+        files: u.files as f64,
+        bytes: u.bytes as f64,
+        pinned_bytes: u.pinned_bytes as f64,
+    })
+}
+
+/// Deletes cached images (pinned ones stay).
+#[tauri::command]
+pub fn clear_image_cache(state: State<'_, AppState>) -> CmdResult<ImageCacheUsage> {
+    state
+        .images
+        .clear()
+        .map_err(|e| AppError::new("The image cache could not be cleared.", e))?;
+    image_cache_usage(state)
 }
