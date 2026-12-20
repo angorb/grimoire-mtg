@@ -1,0 +1,21 @@
+{
+  "grimoire": "deck",
+  "schema": 1,
+  "exported_at": "2026-12-21T10:00:00Z",
+  "card_data": "2026-12-19",
+  "deck": {
+    "name": "Wilson's Den",
+    "format": "commander",
+    "description": "Bears and **giants**.",
+    "entries": [
+      { "zone": "commander", "quantity": 1, "name": "Wilson, Refined Grizzly", "oracle_id": "d2766fd7-5cf9-4037-9f34-9ae3982c613a" },
+      { "zone": "commander", "quantity": 1, "name": "Raised by Giants", "printing": { "set": "clb", "collector_number": "250" } },
+      { "zone": "main", "quantity": 1, "name": "Sol Ring", "oracle_id": "6ad8011d-3471-4369-9d68-b264cc027487",
+        "printing": { "scryfall_id": "0afa0e33-4804-4b00-b625-c2d6b61090fc", "set": "khc", "collector_number": "104" },
+        "tags": ["Ramp", "Artifact"], "note": "Always keep." },
+      { "zone": "main", "quantity": 1, "name": "Cultivate", "oracle_id": "8b755881-a72d-4e21-a369-d2924eb4585a", "tags": ["Ramp"] },
+      { "zone": "main", "quantity": 40, "name": "Forest" },
+      { "zone": "maybe", "quantity": 1, "name": "Beast Within", "note": "If removal is short." }
+    ]
+  }
+}

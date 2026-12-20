@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Deck xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+  <NetDeckID>0</NetDeckID>
+  <PreconstructedDeckID>0</PreconstructedDeckID>
+  <Cards CatID="155170" Quantity="4" Sideboard="false" Name="Lightning Bolt" Annotation="0" />
+  <Cards CatID="41605" Quantity="4" Sideboard="false" Name="Llanowar Elves" Annotation="0" />
+  <Cards CatID="78352" Quantity="4" Sideboard="false" Name="Bonecrusher Giant" Annotation="0" />
+  <Cards CatID="0" Quantity="4" Sideboard="false" Name="Kitchen Finks" Annotation="0" />
+  <Cards CatID="0" Quantity="4" Sideboard="false" Name="Birds of Paradise" Annotation="0" />
+  <Cards CatID="42436" Quantity="4" Sideboard="false" Name="Delver of Secrets" Annotation="0" />
+  <Cards CatID="129825" Quantity="18" Sideboard="false" Name="Forest" Annotation="0" />
+  <Cards CatID="15700" Quantity="18" Sideboard="false" Name="Mountain" Annotation="0" />
+  <Cards CatID="0" Quantity="2" Sideboard="true" Name="Fire/Ice" Annotation="0" />
+  <Cards CatID="85730" Quantity="3" Sideboard="true" Name="Wear/Tear" Annotation="0" />
+  <Cards CatID="0" Quantity="4" Sideboard="true" Name="Dismember" Annotation="0" />
+  <Cards CatID="64382" Quantity="2" Sideboard="true" Name="" Annotation="0" />
+  <Cards CatID="0" Quantity="4" Sideboard="true" Name="Path to Exile" Annotation="0" />
+</Deck>

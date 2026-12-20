@@ -1,0 +1,23 @@
+1 Sol Ring
+1 Arcane Signet
+1 Command Tower
+1 Exotic Orchard
+1 Rhystic Study
+1 Smothering Tithe
+1 Swords to Plowshares
+1 Cyclonic Rift
+1 Brainstorm
+1 Ponder
+1 Fact or Fiction
+1 Toxic Deluge
+1 Kodama's Reach
+1 Cultivate
+1 Birds of Paradise
+1 Counterspell
+21 Island
+21 Forest
+20 Plains
+20 Swamp
+
+1 Thrasios, Triton Hero
+1 Tymna the Weaver

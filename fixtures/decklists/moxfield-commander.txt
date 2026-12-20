@@ -1,0 +1,26 @@
+1 Thrasios, Triton Hero (PRM) 86178
+1 Tymna the Weaver (PF26) 16
+
+1 Sol Ring (KHC) 104
+1 Arcane Signet (C21) 234 *F*
+1 Command Tower (MSC) 233
+1 Exotic Orchard (TRC) 528
+1 Rhystic Study (CM1) 15 *F*
+1 Smothering Tithe (CMM) 473
+1 Swords to Plowshares
+1 Cyclonic Rift (C14) 104
+1 Brainstorm (PRM) 82834
+1 Ponder (TRC) 440
+1 Fact or Fiction (CMM) 91
+1 Toxic Deluge (TRC) 448
+1 Kodama's Reach (UMA) 171
+1 Cultivate (J22) 644
+1 Birds of Paradise (SLD) 176
+1 Counterspell (DMR) 45
+21 Island (ELD) 255
+21 Forest (BLB) 280
+20 Plains (CMA) 292
+20 Swamp (TMP) 340
+
+SIDEBOARD:
+1 Lightning Bolt (FDC) 163

@@ -1,0 +1,23 @@
+1x Thrasios, Triton Hero (prm) 86178 [Commander{top}]
+1x Tymna the Weaver (pf26) 16 [Commander{top}]
+1x Sol Ring (khc) 104 [Ramp] ^Have,#37d67a^
+1x Arcane Signet (c21) 234 [Ramp]
+1x Command Tower (msc) 233 [Land]
+1x Exotic Orchard (trc) 528 [Land]
+1x Rhystic Study (cm1) 15 [Draw]
+1x Smothering Tithe (cmm) 473 [Ramp] ^Have,#37d67a^
+1x Swords to Plowshares [Removal]
+1x Cyclonic Rift (c14) 104 [Removal]
+1x Brainstorm (prm) 82834 [Draw]
+1x Ponder (trc) 440 [Draw]
+1x Fact or Fiction (cmm) 91 [Draw] ^Have,#37d67a^
+1x Toxic Deluge (trc) 448 [Removal,Removal]
+1x Kodama's Reach (uma) 171 [Ramp]
+1x Cultivate (j22) 644 [Ramp]
+1x Birds of Paradise (sld) 176 [Ramp]
+1x Counterspell (dmr) 45 [Interaction] ^Have,#37d67a^
+21x Island (eld) 255 [Land]
+21x Forest (blb) 280 [Land]
+20x Plains (cma) 292 [Land]
+20x Swamp (tmp) 340 [Land]
+1x Lightning Bolt (fdc) 163 [Maybeboard{noDeck}{noPrice}]

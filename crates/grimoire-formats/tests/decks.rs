@@ -97,7 +97,10 @@ fn resolves_quick_add_lines() {
     assert_eq!((r.name.as_str(), r.printing_id), ("Lightning Bolt", None));
 
     let err = resolve_line(&db, &parse_line("2 Lightnig Blot").unwrap()).unwrap_err();
-    assert_eq!(err.to_string(), "No card named \"Lightnig Blot\".");
+    assert_eq!(
+        err.to_string(),
+        "No card named \"Lightnig Blot\". Did you mean \"Lightning Bolt\"?"
+    );
 }
 
 /// Builds a deck from lines like "1 Thrasios, Triton Hero *CMDR*".

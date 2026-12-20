@@ -1,0 +1,20 @@
+About
+Name Gruul Elves
+
+Companion
+1 Jegantha, the Wellspring (PIKO) 222p
+
+Deck
+4 Llanowar Elves (M12) 182
+4 Lightning Bolt (FDC) 163
+4 Bonecrusher Giant (ELD) 115
+4 Kitchen Finks (F09) 3
+4 Birds of Paradise (SLD) 176
+4 Dismember (SLD) 321
+18 Forest (BLB) 280
+18 Mountain (7ED) 338
+
+Sideboard
+3 Path to Exile (PLST) BLC-147
+2 Fire // Ice (F06) 12a
+1 Jegantha, the Wellspring (PIKO) 222p
