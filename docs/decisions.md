@@ -54,3 +54,5 @@ Small decisions not covered by `requirements.md` §13. One line each: date, deci
 | 2026-12-20 | In Brawl, a colorless commander allows basic lands of any type (the "one basic land type" limit is not checked). | Rare case; avoids a rule that needs land-type bookkeeping. |
 | 2026-12-20 | The "Fits this deck" search toggle is off by default. | Search behaves the same everywhere unless asked. |
 | 2026-12-20 | Images of cards in decks outside the trash are pinned in the image cache (normal size, every face), refreshed in the background after edits. | IMG-04: deck images never evicted. |
+| 2026-12-21 | M4 plan signed off as proposed: Grimoire JSON schema 1 (Oracle ID first, name and printing as fallbacks, no folder/view/history); `csv`, `quick-xml` and `tauri-plugin-dialog` added; hand-written decklist fixtures until real exports are supplied; import creates a deck or adds to the open one as one undo step. | See docs/plans/M4.md. |
+| 2026-12-21 | MTGO IDs are looked up in one batch query rather than through a new index. | Avoids a card-schema bump (a full rebuild) for a lookup used only by `.dek` import. |
