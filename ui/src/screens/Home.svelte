@@ -30,7 +30,6 @@
         <dd>{formatDate(installed.provenance?.updated_at)}</dd>
       </div>
     </dl>
-    <p class="muted">Search and deck building arrive in the next milestones.</p>
   {/if}
 
   {#if job.kind === "running"}

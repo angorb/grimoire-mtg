@@ -59,18 +59,7 @@
     const format = v ? legalityFormat(v.format) : null;
     search.setQuery(`is:commander${format ? ` f:${format}` : ""}`);
   }
-
-  /** Undo/redo shortcuts, unless the user is typing in a field (DECK-10, NFR-04). */
-  function onKeydown(e: KeyboardEvent) {
-    if (!(e.metaKey || e.ctrlKey) || e.key.toLowerCase() !== "z") return;
-    const t = e.target as HTMLElement | null;
-    if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.isContentEditable)) return;
-    e.preventDefault();
-    void (e.shiftKey ? deck.redo() : deck.undo());
-  }
 </script>
-
-<svelte:window onkeydown={onKeydown} />
 
 <div class="editor">
   <div class="top">
