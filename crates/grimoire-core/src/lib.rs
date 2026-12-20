@@ -9,6 +9,7 @@ pub mod format;
 pub mod paths;
 pub mod provenance;
 pub mod settings;
+pub mod types;
 
 pub use cancel::CancelFlag;
 pub use color::{Color, ColorSet};

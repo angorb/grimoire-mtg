@@ -8,13 +8,15 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 
 use grimoire_core::{CancelFlag, ColorSet, DataProvenance};
-use grimoire_db::card::{CardDbBuilder, NewCard, NewFace, NewPrinting, NewRuling, NewSet};
+use grimoire_db::card::{
+    CardDbBuilder, NewCard, NewFace, NewPrinting, NewRuling, NewSet, NewSymbol,
+};
 use grimoire_db::{CardStore, DbError};
 use serde_json::value::RawValue;
 use time::OffsetDateTime;
 
 use crate::images;
-use crate::model::{Card, Face, Ruling, SetList};
+use crate::model::{Card, Face, Ruling, SetList, SymbolList};
 use crate::records::{RecordError, for_each_record};
 
 /// How often (in records) progress is reported.
@@ -39,6 +41,8 @@ pub enum IngestError {
     },
     #[error("the sets list is not valid JSON: {0}")]
     Sets(#[source] serde_json::Error),
+    #[error("the symbol list is not valid JSON: {0}")]
+    Symbols(#[source] serde_json::Error),
     #[error(transparent)]
     Db(#[from] DbError),
     #[error("the card data update was cancelled")]
@@ -96,6 +100,8 @@ pub struct IngestFiles<'a> {
     pub rulings: Option<&'a Path>,
     /// A saved `GET /sets` response.
     pub sets: Option<&'a Path>,
+    /// A saved `GET /symbology` response.
+    pub symbols: Option<&'a Path>,
 }
 
 /// Facts about the inputs, recorded as provenance (DATA-08).
@@ -136,6 +142,10 @@ pub fn ingest_files(
         });
         let bytes = std::fs::read(path).map_err(|source| open_err(path, source))?;
         load_sets(&builder, &bytes)?;
+    }
+    if let Some(path) = files.symbols {
+        let bytes = std::fs::read(path).map_err(|source| open_err(path, source))?;
+        load_symbols(&builder, &bytes)?;
     }
 
     let (reader, total) = open_counted(files.cards)?;
@@ -251,6 +261,21 @@ pub fn load_sets(builder: &CardDbBuilder, json: &[u8]) -> Result<usize, IngestEr
             block: s.block.as_deref(),
             icon_svg_uri: s.icon_svg_uri.as_deref(),
             digital: s.digital,
+        })?;
+    }
+    Ok(list.data.len())
+}
+
+/// Loads a `/symbology` response.
+pub fn load_symbols(builder: &CardDbBuilder, json: &[u8]) -> Result<usize, IngestError> {
+    let list: SymbolList<'_> = serde_json::from_slice(json).map_err(IngestError::Symbols)?;
+    for s in &list.data {
+        builder.insert_symbol(&NewSymbol {
+            symbol: &s.symbol,
+            english: s.english.as_deref(),
+            svg_uri: s.svg_uri.as_deref(),
+            mana_value: s.mana_value,
+            colors: ColorSet::from_letters_lossy(s.colors.iter().map(|c| c.as_ref())),
         })?;
     }
     Ok(list.data.len())

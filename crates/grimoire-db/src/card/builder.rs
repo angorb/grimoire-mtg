@@ -3,6 +3,7 @@
 use std::cell::RefCell;
 use std::path::{Path, PathBuf};
 
+use grimoire_core::types::{can_be_commander, is_extra, parse_type_line, stat_value};
 use grimoire_core::{ColorSet, DataProvenance};
 use rusqlite::{Connection, params};
 
@@ -129,6 +130,16 @@ pub struct NewRuling<'a> {
     pub comment: &'a str,
 }
 
+/// A symbol from `GET /symbology`, e.g. `{W}` or `{2/U}`.
+#[derive(Debug, Clone, Default)]
+pub struct NewSymbol<'a> {
+    pub symbol: &'a str,
+    pub english: Option<&'a str>,
+    pub svg_uri: Option<&'a str>,
+    pub mana_value: Option<f64>,
+    pub colors: ColorSet,
+}
+
 /// A finished, closed database file ready to be committed by
 /// [`CardStore::commit`](super::CardStore::commit).
 #[derive(Debug)]
@@ -244,9 +255,10 @@ impl CardDbBuilder {
             "INSERT INTO cards (oracle_id, name, layout, mana_cost, cmc, type_line, oracle_text,
                                 colors, color_identity, color_indicator, keywords, produced_mana,
                                 power, toughness, loyalty, defense, hand_modifier, life_modifier,
-                                reserved, game_changer, edhrec_rank)
+                                reserved, game_changer, edhrec_rank, power_num, toughness_num,
+                                loyalty_num, is_commander, is_extra)
              VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17,
-                     ?18, ?19, ?20, ?21)",
+                     ?18, ?19, ?20, ?21, ?22, ?23, ?24, ?25, ?26)",
         )?
         .execute(params![
             c.oracle_id,
@@ -270,8 +282,20 @@ impl CardDbBuilder {
             c.reserved,
             c.game_changer,
             c.edhrec_rank,
+            c.power.and_then(stat_value),
+            c.toughness.and_then(stat_value),
+            c.loyalty.and_then(stat_value),
+            is_commander(c, faces),
+            is_extra(c.layout, c.type_line),
         ])?;
         let card_id = conn.last_insert_rowid();
+
+        let mut types = conn.prepare_cached(
+            "INSERT OR IGNORE INTO card_types (card_id, kind, name) VALUES (?1, ?2, ?3)",
+        )?;
+        for (kind, name) in parse_type_line(c.type_line) {
+            types.execute(params![card_id, kind.code(), name])?;
+        }
 
         let mut legal = conn.prepare_cached(
             "INSERT OR REPLACE INTO card_legalities (card_id, format, status) VALUES (?1, ?2, ?3)",
@@ -387,6 +411,23 @@ impl CardDbBuilder {
         Ok(())
     }
 
+    /// Inserts a symbol; a repeated symbol replaces the earlier row.
+    pub fn insert_symbol(&self, s: &NewSymbol<'_>) -> Result<(), DbError> {
+        self.conn()?
+            .prepare_cached(
+                "INSERT OR REPLACE INTO symbols (symbol, english, svg_uri, mana_value, colors)
+                 VALUES (?1, ?2, ?3, ?4, ?5)",
+            )?
+            .execute(params![
+                s.symbol,
+                s.english,
+                s.svg_uri,
+                s.mana_value,
+                s.colors.bits()
+            ])?;
+        Ok(())
+    }
+
     /// Stores a free-form metadata value.
     pub fn set_meta(&self, key: &str, value: &str) -> Result<(), DbError> {
         self.conn()?
@@ -439,6 +480,20 @@ impl CardDbBuilder {
             }
         }
     }
+}
+
+/// Commander eligibility looks at the front face's type and every face's text.
+fn is_commander(c: &NewCard<'_>, faces: &[NewFace<'_>]) -> bool {
+    let type_line = faces
+        .first()
+        .and_then(|f| f.type_line)
+        .unwrap_or(c.type_line);
+    let text_ok = c
+        .oracle_text
+        .into_iter()
+        .chain(faces.iter().filter_map(|f| f.oracle_text))
+        .any(|t| t.contains("can be your commander"));
+    can_be_commander(type_line, "") || text_ok
 }
 
 impl Drop for CardDbBuilder {

@@ -82,6 +82,11 @@ impl AppPaths {
     pub fn bulk_cache_dir(&self) -> PathBuf {
         self.cache_dir.join("bulk")
     }
+
+    /// Directory for cached card images and symbols (IMG-01).
+    pub fn image_cache_dir(&self) -> PathBuf {
+        self.cache_dir.join("images")
+    }
 }
 
 #[cfg(test)]

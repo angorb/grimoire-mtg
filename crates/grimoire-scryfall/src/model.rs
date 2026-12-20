@@ -220,3 +220,24 @@ pub struct Set<'a> {
     #[serde(default)]
     pub digital: bool,
 }
+
+/// `GET /symbology` response.
+#[derive(Debug, Deserialize)]
+pub struct SymbolList<'a> {
+    #[serde(borrow)]
+    pub data: Vec<Symbol<'a>>,
+}
+
+#[derive(Debug, Deserialize)]
+pub struct Symbol<'a> {
+    #[serde(borrow)]
+    pub symbol: Str<'a>,
+    #[serde(borrow, default)]
+    pub english: Option<Str<'a>>,
+    #[serde(borrow, default)]
+    pub svg_uri: Option<Str<'a>>,
+    #[serde(default)]
+    pub mana_value: Option<f64>,
+    #[serde(borrow, default)]
+    pub colors: Vec<Str<'a>>,
+}

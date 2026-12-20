@@ -2,7 +2,7 @@
 //!
 //! ```text
 //! cargo run --release -p grimoire-scryfall --example ingest_bench -- \
-//!     CARDS.jsonl.gz RULINGS.jsonl.gz SETS.json OUT_DIR
+//!     CARDS.jsonl.gz RULINGS.jsonl.gz SETS.json OUT_DIR [SYMBOLOGY.json]
 //! ```
 //! Measure peak memory with `/usr/bin/time -l` (macOS) or `/usr/bin/time -v` (Linux).
 
@@ -15,8 +15,10 @@ use grimoire_scryfall::ingest::{IngestFiles, IngestMeta, ingest_files};
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let args: Vec<PathBuf> = std::env::args_os().skip(1).map(PathBuf::from).collect();
-    let [cards, rulings, sets, out] = args.as_slice() else {
-        return Err("usage: ingest_bench CARDS RULINGS SETS OUT_DIR".into());
+    let (cards, rulings, sets, out, symbols) = match args.as_slice() {
+        [c, r, s, o] => (c, r, s, o, None),
+        [c, r, s, o, y] => (c, r, s, o, Some(y.as_path())),
+        _ => return Err("usage: ingest_bench CARDS RULINGS SETS OUT_DIR [SYMBOLOGY]".into()),
     };
     let store = CardStore::new(out)?;
     let started = Instant::now();
@@ -28,6 +30,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             cards,
             rulings: Some(rulings),
             sets: Some(sets),
+            symbols,
         },
         &IngestMeta {
             bulk_type: "default_cards".into(),

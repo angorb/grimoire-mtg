@@ -7,7 +7,7 @@
 
 /// Bump whenever the schema or the meaning of a column changes; existing card
 /// databases are then rebuilt from bulk data.
-pub const CARD_SCHEMA_VERSION: i64 = 1;
+pub const CARD_SCHEMA_VERSION: i64 = 2;
 
 pub(crate) const CREATE_TABLES: &str = r#"
 CREATE TABLE meta (
@@ -51,7 +51,43 @@ CREATE TABLE cards (
     life_modifier   TEXT,
     reserved        INTEGER NOT NULL,
     game_changer    INTEGER NOT NULL,
-    edhrec_rank     INTEGER
+    edhrec_rank     INTEGER,
+    -- Derived at ingest for search (M2).
+    power_num       REAL,
+    toughness_num   REAL,
+    loyalty_num     REAL,
+    is_commander    INTEGER NOT NULL,
+    -- Tokens, emblems, art cards…: hidden from search unless asked for.
+    is_extra        INTEGER NOT NULL,
+    -- Filled after the load: Oracle text of all faces, first release date and
+    -- the cheapest USD price over all printings.
+    all_text        TEXT,
+    first_released  TEXT,
+    min_usd         REAL
+) STRICT;
+
+-- Type line words by kind (0 supertype, 1 type, 2 subtype); all faces.
+CREATE TABLE card_types (
+    card_id INTEGER NOT NULL REFERENCES cards (id),
+    kind    INTEGER NOT NULL,
+    name    TEXT NOT NULL,
+    PRIMARY KEY (card_id, kind, name)
+) STRICT, WITHOUT ROWID;
+
+-- Keywords, one row each; filled after the load from cards.keywords.
+CREATE TABLE card_keywords (
+    card_id INTEGER NOT NULL REFERENCES cards (id),
+    keyword TEXT NOT NULL,
+    PRIMARY KEY (card_id, keyword)
+) STRICT, WITHOUT ROWID;
+
+-- Mana and other symbols from GET /symbology (IMG-07).
+CREATE TABLE symbols (
+    symbol     TEXT PRIMARY KEY NOT NULL,
+    english    TEXT,
+    svg_uri    TEXT,
+    mana_value REAL,
+    colors     INTEGER NOT NULL DEFAULT 0
 ) STRICT;
 
 -- Only legal / restricted / banned rows; no row means not legal.
@@ -123,7 +159,9 @@ CREATE TABLE printings (
     arena_id         INTEGER,
     mtgo_id          INTEGER,
     tcgplayer_id     INTEGER,
-    cardmarket_id    INTEGER
+    cardmarket_id    INTEGER,
+    -- 1 = the printing shown for the card by default; filled after the load.
+    pref             INTEGER NOT NULL DEFAULT 0
 ) STRICT;
 
 -- The full Scryfall JSON of each printing, for fields not modeled yet.
@@ -155,6 +193,39 @@ CREATE VIRTUAL TABLE card_search USING fts5 (
 /// Built after the bulk load.
 pub(crate) const CREATE_INDEXES: &str = r#"
 CREATE INDEX printings_card ON printings (card_id);
+CREATE INDEX types_name ON card_types (name, kind, card_id);
+
+INSERT INTO card_keywords (card_id, keyword)
+SELECT DISTINCT c.id, j.value FROM cards c, json_each(c.keywords) j;
+CREATE INDEX keywords_name ON card_keywords (keyword COLLATE NOCASE, card_id);
+
+UPDATE cards SET
+    all_text = COALESCE(
+        oracle_text,
+        (SELECT group_concat(f.oracle_text, char(10)) FROM faces f WHERE f.card_id = cards.id)
+    ),
+    first_released = (SELECT MIN(p.released_at) FROM printings p WHERE p.card_id = cards.id),
+    min_usd = (SELECT MIN(COALESCE(p.price_usd, p.price_usd_foil, p.price_usd_etched))
+               FROM printings p WHERE p.card_id = cards.id);
+
+-- Default printing per card: paper over digital, English, regular frames and
+-- non-promos first, then the newest.
+UPDATE printings SET pref = r.n
+FROM (SELECT id,
+             ROW_NUMBER() OVER (
+                 PARTITION BY card_id
+                 ORDER BY (image_version IS NULL AND image_uris IS NULL),
+                          digital,
+                          lang <> 'en',
+                          promo OR variation OR oversized,
+                          border_color NOT IN ('black', 'white', 'borderless'),
+                          full_art OR textless,
+                          booster = 0,
+                          released_at DESC,
+                          collector_number
+             ) AS n
+      FROM printings) AS r
+WHERE printings.id = r.id;
 CREATE INDEX printings_set ON printings (set_code, collector_number);
 CREATE INDEX cards_name ON cards (name COLLATE NOCASE);
 CREATE INDEX cards_cmc ON cards (cmc);
@@ -165,10 +236,7 @@ INSERT INTO card_search (rowid, name, type_line, oracle_text)
 SELECT c.id,
        c.name,
        c.type_line,
-       COALESCE(
-           c.oracle_text,
-           (SELECT group_concat(f.oracle_text, char(10)) FROM faces f WHERE f.card_id = c.id)
-       )
+       c.all_text
 FROM cards c;
 INSERT INTO card_search (card_search) VALUES ('optimize');
 ANALYZE;

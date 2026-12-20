@@ -7,6 +7,7 @@ Small, real Scryfall data checked in so tests never touch the network (NFR-08).
 | `bulk-sample.json` | 316 printings / 229 Oracle cards from the **Default Cards** bulk file, as a JSON array with one record per line. |
 | `rulings-sample.json` | Every ruling for those Oracle IDs, from the **Rulings** bulk file. |
 | `sets-sample.json` | The `/sets` response, filtered to the sets those printings belong to. |
+| `symbology-sample.json` | The full `/symbology` response (84 symbols), one symbol per line. |
 
 ## What is covered
 
@@ -29,9 +30,12 @@ curl -sS -H "User-Agent: $UA" -H "Accept: application/json" https://api.scryfall
 curl -sS -H "User-Agent: $UA" -O "<default_cards jsonl_download_uri>"
 curl -sS -H "User-Agent: $UA" -O "<rulings jsonl_download_uri>"
 curl -sS -H "User-Agent: $UA" -H "Accept: application/json" https://api.scryfall.com/sets -o sets.json
+curl -sS -H "User-Agent: $UA" -H "Accept: application/json" https://api.scryfall.com/symbology -o symbology.json
 cd ../..
 python3 -I fixtures/tools/make_sample.py fixtures/.cache/default-cards-*.jsonl.gz fixtures/.cache/rulings-*.jsonl.gz fixtures/.cache/sets.json
 ```
+
+`symbology-sample.json` is `symbology.json` rewritten with one symbol per line (not filtered).
 
 `fixtures/.cache/` is git-ignored. The current fixture was generated from the bulk files dated 2026-12-19 (`default-cards-20261219220640.jsonl.gz`, `rulings-20261219220032.jsonl.gz`).
 

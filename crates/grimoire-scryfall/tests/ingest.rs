@@ -42,6 +42,7 @@ fn ingest_fixture(store: &CardStore) -> grimoire_core::DataProvenance {
             cards: &cards,
             rulings: Some(&rulings),
             sets: Some(&sets),
+            symbols: Some(&fixture("symbology-sample.json")),
         },
         &meta(),
         &mut |_| {},
@@ -414,6 +415,7 @@ fn json_array_and_jsonl_gz_produce_identical_databases() {
             cards: &cards_gz,
             rulings: Some(&rulings_gz),
             sets: Some(&sets),
+            symbols: Some(&fixture("symbology-sample.json")),
         },
         &meta(),
         &mut |_| {},
@@ -450,6 +452,7 @@ fn corrupt_input_keeps_the_previous_database() {
             cards: &broken,
             rulings: None,
             sets: None,
+            symbols: None,
         },
         &meta(),
         &mut |_| {},
@@ -478,6 +481,7 @@ fn cancel_keeps_the_previous_database() {
             cards: &cards,
             rulings: None,
             sets: None,
+            symbols: None,
         },
         &meta(),
         &mut |p| {
@@ -504,6 +508,7 @@ fn reports_progress_through_every_stage() {
             cards: &cards,
             rulings: Some(&rulings),
             sets: Some(&sets),
+            symbols: Some(&fixture("symbology-sample.json")),
         },
         &meta(),
         &mut |p| seen.push(p),
@@ -526,4 +531,192 @@ fn reports_progress_through_every_stage() {
         .unwrap();
     assert_eq!(last_cards.records, 316);
     assert_eq!(last_cards.bytes_read, last_cards.bytes_total);
+}
+
+/// Derived search columns (M2, schema v2).
+#[test]
+fn derived_search_columns() {
+    let tmp = tempfile::tempdir().unwrap();
+    let store = CardStore::new(tmp.path()).unwrap();
+    ingest_fixture(&store);
+    let db = open(&store);
+    let card = |name: &str, col: &str| -> rusqlite::types::Value {
+        one(
+            &db,
+            &format!("SELECT {col} FROM cards WHERE name = ?1"),
+            [name],
+        )
+    };
+    use rusqlite::types::Value::{Integer, Null, Real};
+
+    // Numeric stats; `*` has none.
+    assert_eq!(card("Tarmogoyf", "power_num"), Null);
+    assert_eq!(card("Tarmogoyf", "toughness_num"), Null);
+    assert_eq!(card("Thrasios, Triton Hero", "power_num"), Real(1.0));
+    assert_eq!(card("Thrasios, Triton Hero", "toughness_num"), Real(3.0));
+
+    // Commander eligibility, including a background (not a commander) and
+    // text-granted eligibility.
+    assert_eq!(card("Thrasios, Triton Hero", "is_commander"), Integer(1));
+    assert_eq!(card("Raised by Giants", "is_commander"), Integer(0));
+    assert_eq!(card("Sol Ring", "is_commander"), Integer(0));
+
+    // Extras.
+    assert_eq!(card("Sol Ring", "is_extra"), Integer(0));
+    let extras: i64 = one(
+        &db,
+        "SELECT COUNT(*) FROM cards WHERE is_extra = 1 AND layout NOT IN
+         ('token','double_faced_token','emblem','art_series','vanguard','planar','scheme')
+         AND type_line <> 'Card' AND type_line NOT LIKE 'Token %'",
+        [],
+    );
+    assert_eq!(extras, 0);
+    let any_extra: i64 = one(&db, "SELECT COUNT(*) FROM cards WHERE is_extra = 1", []);
+    assert!(any_extra > 0);
+
+    // all_text falls back to faces for DFCs and feeds the FTS index.
+    let dfc_text: String = one(
+        &db,
+        "SELECT all_text FROM cards WHERE layout = 'transform' AND oracle_text IS NULL LIMIT 1",
+        [],
+    );
+    assert!(!dfc_text.is_empty());
+    let missing: i64 = one(
+        &db,
+        "SELECT COUNT(*) FROM cards WHERE all_text IS NULL AND layout NOT IN ('art_series', 'token', 'double_faced_token')
+         AND type_line NOT LIKE 'Basic%' AND type_line NOT LIKE '%Creature%' AND type_line NOT LIKE '%Land%'",
+        [],
+    );
+    assert_eq!(missing, 0, "cards without any Oracle text");
+
+    // Release date and cheapest price come from printings.
+    let (first, min_usd): (String, Option<f64>) = db
+        .conn()
+        .query_row(
+            "SELECT first_released, min_usd FROM cards WHERE name = 'Sol Ring'",
+            [],
+            |r| Ok((r.get(0)?, r.get(1)?)),
+        )
+        .unwrap();
+    let expected_first: String = one(
+        &db,
+        "SELECT MIN(p.released_at) FROM printings p JOIN cards c ON c.id = p.card_id WHERE c.name = 'Sol Ring'",
+        [],
+    );
+    assert_eq!(first, expected_first);
+    assert!(min_usd.is_some());
+
+    // Exactly one default printing per card.
+    let bad: i64 = one(
+        &db,
+        "SELECT COUNT(*) FROM (SELECT card_id FROM printings GROUP BY card_id
+                               HAVING SUM(pref = 1) <> 1)",
+        [],
+    );
+    assert_eq!(bad, 0);
+}
+
+#[test]
+fn type_words_keywords_and_symbols() {
+    let tmp = tempfile::tempdir().unwrap();
+    let store = CardStore::new(tmp.path()).unwrap();
+    ingest_fixture(&store);
+    let db = open(&store);
+    let types: Vec<(i64, String)> = db
+        .conn()
+        .prepare(
+            "SELECT t.kind, t.name FROM card_types t JOIN cards c ON c.id = t.card_id
+             WHERE c.name = 'Thrasios, Triton Hero' ORDER BY t.kind, t.name",
+        )
+        .unwrap()
+        .query_map([], |r| Ok((r.get(0)?, r.get(1)?)))
+        .unwrap()
+        .collect::<Result<_, _>>()
+        .unwrap();
+    assert_eq!(
+        types,
+        vec![
+            (0, "Legendary".to_owned()),
+            (1, "Creature".to_owned()),
+            (2, "Merfolk".to_owned()),
+            (2, "Wizard".to_owned()),
+        ]
+    );
+    let partner: i64 = one(
+        &db,
+        "SELECT COUNT(*) FROM card_keywords k JOIN cards c ON c.id = k.card_id
+         WHERE c.name = 'Thrasios, Triton Hero' AND k.keyword = 'Partner'",
+        [],
+    );
+    assert_eq!(partner, 1);
+
+    let symbols: i64 = one(&db, "SELECT COUNT(*) FROM symbols", []);
+    assert_eq!(symbols, 84);
+    let (uri, colors): (String, i64) = db
+        .conn()
+        .query_row(
+            "SELECT svg_uri, colors FROM symbols WHERE symbol = '{W/U}'",
+            [],
+            |r| Ok((r.get(0)?, r.get(1)?)),
+        )
+        .unwrap();
+    assert!(uri.starts_with("https://svgs.scryfall.io/"));
+    assert_eq!(
+        colors,
+        i64::from(ColorSet::from_letters_lossy(["W", "U"]).bits())
+    );
+}
+
+#[test]
+fn image_and_symbol_urls() {
+    use grimoire_scryfall::images::{printing_url, set_icon_url, symbol_url};
+    let tmp = tempfile::tempdir().unwrap();
+    let store = CardStore::new(tmp.path()).unwrap();
+    ingest_fixture(&store);
+    let db = open(&store);
+    // A single-faced printing with compact URLs.
+    let (id, version): (String, String) = db
+        .conn()
+        .query_row(
+            "SELECT p.scryfall_id, p.image_version FROM printings p JOIN cards c ON c.id = p.card_id
+             WHERE c.name = 'Sol Ring' AND p.image_version IS NOT NULL LIMIT 1",
+            [],
+            |r| Ok((r.get(0)?, r.get(1)?)),
+        )
+        .unwrap();
+    let url = printing_url(&db, &id, "normal", 0).unwrap().unwrap();
+    assert!(
+        url.starts_with("https://cards.scryfall.io/normal/front/"),
+        "{url}"
+    );
+    assert!(url.ends_with(&format!("{id}.jpg?{version}")), "{url}");
+    assert_eq!(printing_url(&db, &id, "normal", 1).unwrap(), None);
+    assert_eq!(printing_url(&db, "no-such-id", "normal", 0).unwrap(), None);
+    // A double-faced printing has a back.
+    let dfc: String = one(
+        &db,
+        "SELECT p.scryfall_id FROM printings p JOIN cards c ON c.id = p.card_id
+         WHERE c.layout = 'transform' AND p.image_sides = 'front,back' LIMIT 1",
+        [],
+    );
+    let back = printing_url(&db, &dfc, "large", 1).unwrap().unwrap();
+    assert!(back.contains("/large/back/"), "{back}");
+    // Printings whose URLs did not fit the template are stored in full.
+    let full: Option<String> = db
+        .conn()
+        .query_row(
+            "SELECT scryfall_id FROM printings WHERE image_uris IS NOT NULL LIMIT 1",
+            [],
+            |r| r.get(0),
+        )
+        .ok();
+    if let Some(id) = full {
+        assert!(printing_url(&db, &id, "normal", 0).unwrap().is_some());
+    }
+
+    let w = symbol_url(&db, "{W}").unwrap().unwrap();
+    assert!(w.starts_with("https://svgs.scryfall.io/"), "{w}");
+    assert_eq!(symbol_url(&db, "{NOPE}").unwrap(), None);
+    let set: String = one(&db, "SELECT set_code FROM printings LIMIT 1", []);
+    assert!(set_icon_url(&db, &set).unwrap().is_some());
 }

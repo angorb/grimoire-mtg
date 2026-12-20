@@ -10,7 +10,9 @@ mod read;
 mod schema;
 mod store;
 
-pub use builder::{BuiltDb, CardDbBuilder, NewCard, NewFace, NewPrinting, NewRuling, NewSet};
+pub use builder::{
+    BuiltDb, CardDbBuilder, NewCard, NewFace, NewPrinting, NewRuling, NewSet, NewSymbol,
+};
 pub use raw::RAW_ENCODING;
 pub use read::{CardCounts, CardDb};
 pub use schema::CARD_SCHEMA_VERSION;

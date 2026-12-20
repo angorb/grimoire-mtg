@@ -117,25 +117,10 @@ pub async fn install_latest(
     };
     check_cancel(cancel)?;
 
-    // Set names, dates and symbol URLs (IMG-07): one extra API call, optional.
+    // Set names, dates and symbol URLs (IMG-07): two extra API calls, optional.
     progress(PipelineProgress::Step(Step::FetchingSets));
-    let sets_path = bulk_dir.join("sets.json");
-    let sets_path = match client.api_get("/sets").await {
-        Ok(resp) => match resp.bytes().await {
-            Ok(bytes) => tokio::fs::write(&sets_path, &bytes)
-                .await
-                .ok()
-                .map(|()| sets_path),
-            Err(err) => {
-                tracing::warn!(%err, "could not read the sets list; set details will be limited");
-                None
-            }
-        },
-        Err(err) => {
-            tracing::warn!(%err, "could not fetch the sets list; set details will be limited");
-            None
-        }
-    };
+    let sets_path = fetch_optional(client, "/sets", &bulk_dir.join(SETS_FILE)).await;
+    let symbols_path = fetch_optional(client, "/symbology", &bulk_dir.join(SYMBOLS_FILE)).await;
     check_cancel(cancel)?;
 
     progress(PipelineProgress::Step(Step::Ingesting));
@@ -154,6 +139,7 @@ pub async fn install_latest(
                 cards: &cards_path,
                 rulings: rulings_path.as_deref(),
                 sets: sets_path.as_deref(),
+                symbols: symbols_path.as_deref(),
             },
             &meta,
             &mut |p| progress_for_task(PipelineProgress::Ingest(p)),
@@ -166,6 +152,32 @@ pub async fn install_latest(
     progress(PipelineProgress::Step(Step::Finishing));
     prune_bulk_dir(bulk_dir, &[&cards, rulings.as_ref().unwrap_or(&cards)]).await;
     Ok(provenance)
+}
+
+const SETS_FILE: &str = "sets.json";
+const SYMBOLS_FILE: &str = "symbology.json";
+
+/// GETs an API path and saves the body to `dest`. Failures are logged, not
+/// fatal: the previous copy (if any) is used, else the data is left out.
+async fn fetch_optional(client: &ScryfallClient, path: &str, dest: &Path) -> Option<PathBuf> {
+    let fetched = async {
+        let bytes = client.api_get(path).await?.bytes().await?;
+        tokio::fs::write(dest, &bytes)
+            .await
+            .map_err(|source| NetError::Io {
+                path: dest.to_path_buf(),
+                source,
+            })
+    }
+    .await;
+    match fetched {
+        Ok(()) => Some(dest.to_path_buf()),
+        Err(err) => {
+            let fallback = tokio::fs::metadata(dest).await.is_ok();
+            tracing::warn!(%err, path, fallback, "optional API call failed");
+            fallback.then(|| dest.to_path_buf())
+        }
+    }
 }
 
 fn check_cancel(cancel: &CancelFlag) -> Result<(), PipelineError> {
@@ -219,7 +231,8 @@ async fn prune_bulk_dir(dir: &Path, keep: &[&BulkItem]) {
     while let Ok(Some(entry)) = entries.next_entry().await {
         let name = entry.file_name().to_string_lossy().into_owned();
         let is_bulk = name.ends_with(".json.gz") || name.ends_with(".jsonl.gz");
-        let is_old_bulk = is_bulk || (name.ends_with(".json") && name != "sets.json");
+        let is_old_bulk =
+            is_bulk || (name.ends_with(".json") && name != SETS_FILE && name != SYMBOLS_FILE);
         if is_old_bulk && !keep.contains(&name) {
             let _ = tokio::fs::remove_file(entry.path()).await;
         }
