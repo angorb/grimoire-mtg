@@ -32,6 +32,8 @@ pub struct PrintingInfo {
     /// Nonfoil, else foil, else etched.
     pub price_usd: Option<f64>,
     pub image_faces: u8,
+    /// The card's ID on Magic: The Gathering Online, when it has one.
+    pub mtgo_id: Option<i64>,
 }
 
 /// The card-level fields the deck view shows.
@@ -57,10 +59,23 @@ pub struct NamedCard {
     pub name: String,
 }
 
+/// A name a card can be found by: its own name or one of its face names.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CardName {
+    pub oracle_id: String,
+    /// The card's full name.
+    pub card_name: String,
+    /// The name to match: the card's name or a face name.
+    pub name: String,
+    pub is_face: bool,
+    /// Tokens, emblems and other cards that aren't played in decks.
+    pub is_extra: bool,
+}
+
 const PRINTING_COLUMNS: &str = "p.scryfall_id, c.oracle_id, p.set_code, IFNULL(s.name, ''),
     p.collector_number, p.rarity, p.released_at,
     COALESCE(p.price_usd, p.price_usd_foil, p.price_usd_etched),
-    p.image_version, p.image_sides, p.image_uris";
+    p.image_version, p.image_sides, p.image_uris, p.mtgo_id";
 
 const PRINTING_FROM: &str = "printings p JOIN cards c ON c.id = p.card_id
     LEFT JOIN sets s ON s.code = p.set_code";
@@ -79,6 +94,7 @@ fn printing_row(r: &Row<'_>) -> rusqlite::Result<PrintingInfo> {
         released_at: r.get(6)?,
         price_usd: r.get(7)?,
         image_faces: image_face_count(version.as_deref(), sides.as_deref(), uris.as_deref()),
+        mtgo_id: r.get(11)?,
     })
 }
 
@@ -209,6 +225,68 @@ impl CardDb {
         Ok(rows.collect::<Result<_, _>>()?)
     }
 
+    /// The printing with this Scryfall ID.
+    pub fn printing_by_id(&self, scryfall_id: &str) -> Result<Option<PrintingInfo>, DbError> {
+        let mut stmt = self.conn().prepare_cached(&format!(
+            "SELECT {PRINTING_COLUMNS} FROM {PRINTING_FROM} WHERE p.scryfall_id = lower(?1)"
+        ))?;
+        Ok(stmt.query_row([scryfall_id], printing_row).optional()?)
+    }
+
+    /// The printings with these MTGO IDs, in one pass over the printings
+    /// (there is no index on MTGO IDs).
+    pub fn printings_by_mtgo_ids(
+        &self,
+        ids: &[i64],
+    ) -> Result<std::collections::HashMap<i64, PrintingInfo>, DbError> {
+        let mut found = std::collections::HashMap::new();
+        if ids.is_empty() {
+            return Ok(found);
+        }
+        let list = ids.iter().map(i64::to_string).collect::<Vec<_>>().join(",");
+        let mut stmt = self.conn().prepare(&format!(
+            "SELECT {PRINTING_COLUMNS} FROM {PRINTING_FROM} WHERE p.mtgo_id IN ({list})"
+        ))?;
+        let rows = stmt.query_map([], printing_row)?;
+        for p in rows {
+            let p = p?;
+            if let Some(id) = p.mtgo_id {
+                found.entry(id).or_insert(p);
+            }
+        }
+        Ok(found)
+    }
+
+    /// The name of the card with this Oracle ID.
+    pub fn card_name(&self, oracle_id: &str) -> Result<Option<String>, DbError> {
+        let mut stmt = self
+            .conn()
+            .prepare_cached("SELECT name FROM cards WHERE oracle_id = ?1")?;
+        Ok(stmt.query_row([oracle_id], |r| r.get(0)).optional()?)
+    }
+
+    /// Every card name and face name, for loose and fuzzy name matching
+    /// during import (IO-08).
+    pub fn card_names(&self) -> Result<Vec<CardName>, DbError> {
+        let mut stmt = self.conn().prepare(
+            "SELECT c.oracle_id, c.name, c.name, 0, c.is_extra FROM cards c
+             UNION ALL
+             SELECT c.oracle_id, c.name, f.name, 1, c.is_extra
+               FROM faces f JOIN cards c ON c.id = f.card_id
+              WHERE f.name <> c.name",
+        )?;
+        let rows = stmt.query_map([], |r| {
+            Ok(CardName {
+                oracle_id: r.get(0)?,
+                card_name: r.get(1)?,
+                name: r.get(2)?,
+                is_face: r.get(3)?,
+                is_extra: r.get(4)?,
+            })
+        })?;
+        Ok(rows.collect::<Result<_, _>>()?)
+    }
+
     /// The printing with this set code and collector number.
     pub fn printing_by_number(
         &self,
@@ -225,15 +303,10 @@ impl CardDb {
             .optional()?)
     }
 
-    /// Finds the card someone means by a typed name: an exact name (any case),
-    /// then a face name ("Fire" for "Fire // Ice"), then a loose match that
-    /// ignores accents and punctuation. Game cards win over tokens and other
-    /// extras with the same name.
-    pub fn find_card_by_name(&self, name: &str) -> Result<Option<NamedCard>, DbError> {
-        let name = name.trim();
-        if name.is_empty() {
-            return Ok(None);
-        }
+    /// The card with exactly this name (any case), else the card with a face
+    /// of that name; `true` with a face match. Game cards win over tokens and
+    /// other extras with the same name.
+    pub fn card_by_exact_name(&self, name: &str) -> Result<Option<(NamedCard, bool)>, DbError> {
         let row = |r: &Row<'_>| {
             Ok(NamedCard {
                 oracle_id: r.get(0)?,
@@ -245,13 +318,35 @@ impl CardDb {
              ORDER BY is_extra LIMIT 1",
         )?;
         if let Some(c) = exact.query_row([name], row).optional()? {
-            return Ok(Some(c));
+            return Ok(Some((c, false)));
         }
         let mut face = self.conn().prepare_cached(
             "SELECT c.oracle_id, c.name FROM faces f JOIN cards c ON c.id = f.card_id
              WHERE f.name = ?1 COLLATE NOCASE ORDER BY c.is_extra, f.face_index LIMIT 1",
         )?;
-        if let Some(c) = face.query_row([name], row).optional()? {
+        Ok(face.query_row([name], row).optional()?.map(|c| (c, true)))
+    }
+
+    /// A printing of this card that exists on MTGO, preferring the default
+    /// printing order (for `.dek` export).
+    pub fn mtgo_id_of(&self, oracle_id: &str) -> Result<Option<i64>, DbError> {
+        let mut stmt = self.conn().prepare_cached(
+            "SELECT p.mtgo_id FROM printings p JOIN cards c ON c.id = p.card_id
+             WHERE c.oracle_id = ?1 AND p.mtgo_id IS NOT NULL ORDER BY p.pref LIMIT 1",
+        )?;
+        Ok(stmt.query_row([oracle_id], |r| r.get(0)).optional()?)
+    }
+
+    /// Finds the card someone means by a typed name: an exact name (any case),
+    /// then a face name ("Fire" for "Fire // Ice"), then a loose match that
+    /// ignores accents and punctuation. Game cards win over tokens and other
+    /// extras with the same name.
+    pub fn find_card_by_name(&self, name: &str) -> Result<Option<NamedCard>, DbError> {
+        let name = name.trim();
+        if name.is_empty() {
+            return Ok(None);
+        }
+        if let Some((c, _)) = self.card_by_exact_name(name)? {
             return Ok(Some(c));
         }
         let wanted = normalize_name(name);

@@ -22,7 +22,7 @@ pub use format::{DeckFormat, DeckSize, FormatRules};
 pub use stats::{
     ColorNeed, CurveBucket, DeckStats, PrimaryType, TagCount, TypeCount, primary_type,
 };
-pub use validate::{Problem, ProblemCode, copy_limit_for, validate};
+pub use validate::{Problem, ProblemCode, copy_limit_for, fits_command_zone, validate};
 
 /// Where a card sits in a deck (DECK-03).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]

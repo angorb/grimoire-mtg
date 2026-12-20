@@ -129,6 +129,12 @@ pub fn copy_limit_for(card: &CardFacts, base: Option<u32>) -> Option<u32> {
     Some(base)
 }
 
+/// Whether a card may sit in the command zone: a commander, or a Background
+/// for a commander that chooses one. Used to spot commanders in imported lists.
+pub fn fits_command_zone(card: &CardFacts, planeswalkers: bool) -> bool {
+    can_command(card, planeswalkers) || is_background(card)
+}
+
 fn can_command(card: &CardFacts, planeswalkers: bool) -> bool {
     if can_be_commander(&card.type_line, &card.oracle_text) {
         return true;
