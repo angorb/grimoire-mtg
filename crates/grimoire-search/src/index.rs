@@ -47,6 +47,8 @@ pub struct CardEntry {
     pub types: Vec<u16>,
     pub subtypes: Vec<u16>,
     pub keywords: Vec<u16>,
+    /// Shown mechanic tags (`tags` vocab).
+    pub tags: Vec<u16>,
     /// Bit `i` set when legal or restricted in `Format::ALL[i]`.
     pub legal: u32,
     pub edhrec: Option<u32>,
@@ -86,6 +88,9 @@ pub struct CardIndex {
     pub types: Vocab,
     pub subtypes: Vocab,
     pub keywords: Vocab,
+    /// Tag ids; `tag_labels` holds their labels, by the same id.
+    pub tags: Vocab,
+    pub tag_labels: Vec<String>,
 }
 
 pub fn rarity_rank(r: &str) -> u8 {
@@ -143,6 +148,7 @@ impl CardIndex {
                 types: Vec::new(),
                 subtypes: Vec::new(),
                 keywords: Vec::new(),
+                tags: Vec::new(),
                 legal: 0,
                 edhrec: edhrec.map(to_u32),
             });
@@ -184,6 +190,26 @@ impl CardIndex {
             if let Some(&pos) = index.card_by_id.get(&card_id) {
                 let id = index.keywords.intern(&keyword);
                 index.cards[pos as usize].keywords.push(id);
+            }
+        }
+        drop(rows);
+
+        // Staple, mechanic and tribal tags; roles and creature types are for
+        // pairing cards and already have their own facets.
+        let mut stmt = conn.prepare(
+            "SELECT g.card_id, g.tag, i.label FROM card_tags g JOIN tag_info i ON i.tag = g.tag
+             WHERE i.kind IN ('staple', 'mechanic', 'tribal')",
+        )?;
+        let mut rows = stmt.query([])?;
+        while let Some(r) = rows.next()? {
+            let card_id: i64 = r.get(0)?;
+            let tag: String = r.get(1)?;
+            if let Some(&pos) = index.card_by_id.get(&card_id) {
+                let id = index.tags.intern(&tag);
+                if usize::from(id) == index.tag_labels.len() {
+                    index.tag_labels.push(r.get(2)?);
+                }
+                index.cards[pos as usize].tags.push(id);
             }
         }
         drop(rows);

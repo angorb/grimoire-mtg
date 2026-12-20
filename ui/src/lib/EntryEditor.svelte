@@ -7,6 +7,7 @@
     type Zone,
   } from "./bindings";
   import { deck, ZONE_LABELS } from "./deck.svelte";
+  import OracleText from "./OracleText.svelte";
 
   // Per-entry details (DECK-05, DECK-06): printing, tags, note, zone.
   let { entry, zones, suggestions }: { entry: EntryView; zones: Zone[]; suggestions: string[] } =
@@ -64,6 +65,9 @@
 </script>
 
 <div class="editor">
+  {#if entry.oracle_text}
+    <p class="oracle"><OracleText text={entry.oracle_text} /></p>
+  {/if}
   {#if entry.known}
     <label>
       Printing
@@ -159,5 +163,9 @@
   }
   .muted {
     color: var(--muted);
+  }
+  .oracle {
+    margin: 0;
+    font-size: 0.85rem;
   }
 </style>

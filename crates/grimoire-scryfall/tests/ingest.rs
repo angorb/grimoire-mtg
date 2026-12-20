@@ -720,3 +720,63 @@ fn image_and_symbol_urls() {
     let set: String = one(&db, "SELECT set_code FROM printings LIMIT 1", []);
     assert!(set_icon_url(&db, &set).unwrap().is_some());
 }
+
+#[test]
+fn cards_are_tagged_at_ingest() {
+    let tmp = tempfile::tempdir().unwrap();
+    let store = CardStore::new(tmp.path()).unwrap();
+    ingest_fixture(&store);
+    let db = open(&store);
+    let tags = |name: &str| {
+        let id: String = one(&db, "SELECT oracle_id FROM cards WHERE name = ?1", [name]);
+        db.card_tags(&id).unwrap()
+    };
+    let has = |name: &str, tag: &str| tags(name).iter().any(|t| t == tag);
+    assert!(has("Sol Ring", "ramp"));
+    assert!(has("Sol Ring", "artifact"));
+    assert!(has("Viscera Seer", "sacrifice_outlet"));
+    assert!(has("Thrasios, Triton Hero", "ramp"));
+    assert!(has("Thrasios, Triton Hero", "card_draw"));
+    assert!(has("Thrasios, Triton Hero", "type:merfolk"));
+    assert!(has("Krenko, Mob Boss", "tribal:goblin"));
+    assert!(has("Krenko, Mob Boss", "makes_tokens"));
+    assert!(has("Blood Artist", "death_matters"));
+    assert!(has("Cyclonic Rift", "board_wipe"));
+    assert!(has("Counterspell", "counterspell"));
+    assert!(!has("Lightning Bolt", "ramp"));
+    // The rules used are recorded, so a changed rule set is noticed.
+    assert_eq!(
+        db.meta("tag_rules").unwrap().as_deref(),
+        Some(grimoire_synergy::fingerprint(grimoire_synergy::BUNDLED_RULES).as_str())
+    );
+}
+
+#[test]
+fn cards_by_tag_respect_identity_and_format() {
+    use grimoire_core::Format;
+    let tmp = tempfile::tempdir().unwrap();
+    let store = CardStore::new(tmp.path()).unwrap();
+    ingest_fixture(&store);
+    let db = open(&store);
+    let ramp = ["ramp".to_owned()];
+    let names = |identity, format| -> Vec<String> {
+        db.tagged_cards(&ramp, identity, format)
+            .unwrap()
+            .into_iter()
+            .map(|c| c.name)
+            .collect()
+    };
+    let all = names(None, None);
+    assert!(all.contains(&"Sol Ring".to_owned()));
+    assert!(all.contains(&"Cultivate".to_owned()));
+    // Colorless only: Sol Ring stays, the green Cultivate goes.
+    let colorless = names(Some(ColorSet::COLORLESS), Some(Format::Commander));
+    assert!(colorless.contains(&"Sol Ring".to_owned()));
+    assert!(!colorless.contains(&"Cultivate".to_owned()));
+    let found = db.tagged_cards(&ramp, None, None).unwrap();
+    let sol = found.iter().find(|c| c.name == "Sol Ring").unwrap();
+    assert!(sol.tags.contains(&"artifact".to_owned()));
+    assert!(sol.edhrec_rank.is_some());
+    let by_card = db.tags_for([sol.oracle_id.as_str()]).unwrap();
+    assert_eq!(by_card[&sol.oracle_id], sol.tags);
+}

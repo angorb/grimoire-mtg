@@ -6,6 +6,8 @@ use grimoire_core::types::normalize_name;
 use grimoire_core::{ColorSet, Format, Legality};
 use rusqlite::{OptionalExtension, Row, params};
 
+use std::collections::HashMap;
+
 use super::CardDb;
 use crate::DbError;
 
@@ -105,6 +107,15 @@ fn json_list(s: Option<String>) -> Vec<String> {
 
 fn color_bits(bits: i64) -> ColorSet {
     ColorSet::from_bits(u8::try_from(bits).unwrap_or(0))
+}
+
+/// A card found by tag.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct TaggedCard {
+    pub oracle_id: String,
+    pub name: String,
+    pub edhrec_rank: Option<u32>,
+    pub tags: Vec<String>,
 }
 
 impl CardDb {
@@ -263,6 +274,82 @@ impl CardDb {
             .conn()
             .prepare_cached("SELECT name FROM cards WHERE oracle_id = ?1")?;
         Ok(stmt.query_row([oracle_id], |r| r.get(0)).optional()?)
+    }
+
+    /// Tags of each of these cards that has any (SYN-01).
+    pub fn tags_for<'a>(
+        &self,
+        oracle_ids: impl IntoIterator<Item = &'a str>,
+    ) -> Result<HashMap<String, Vec<String>>, DbError> {
+        let mut out = HashMap::new();
+        for id in oracle_ids {
+            if out.contains_key(id) {
+                continue;
+            }
+            let tags = self.card_tags(id)?;
+            if !tags.is_empty() {
+                out.insert(id.to_owned(), tags);
+            }
+        }
+        Ok(out)
+    }
+
+    /// Cards with any of `tags`, for synergy suggestions (SYN-03): never
+    /// tokens or art cards; within `identity` and legal in `format` when given.
+    pub fn tagged_cards(
+        &self,
+        tags: &[String],
+        identity: Option<ColorSet>,
+        format: Option<Format>,
+    ) -> Result<Vec<TaggedCard>, DbError> {
+        if tags.is_empty() {
+            return Ok(Vec::new());
+        }
+        let marks = vec!["?"; tags.len()].join(", ");
+        let mut sql = format!(
+            "SELECT c.oracle_id, c.name, c.edhrec_rank,
+                    (SELECT group_concat(t.tag, char(31)) FROM card_tags t WHERE t.card_id = c.id)
+             FROM cards c
+             WHERE c.is_extra = 0
+               AND EXISTS (SELECT 1 FROM card_tags g WHERE g.card_id = c.id AND g.tag IN ({marks}))"
+        );
+        let mut args: Vec<rusqlite::types::Value> = tags.iter().map(|t| t.clone().into()).collect();
+        if let Some(identity) = identity {
+            sql.push_str(" AND (c.color_identity & ?) = 0");
+            args.push(i64::from(!identity.bits() & 0x1f).into());
+        }
+        if let Some(format) = format {
+            sql.push_str(
+                " AND EXISTS (SELECT 1 FROM card_legalities l WHERE l.card_id = c.id
+                   AND l.format = ? AND l.status IN ('legal', 'restricted'))",
+            );
+            args.push(format.scryfall_key().to_owned().into());
+        }
+        let mut stmt = self.conn().prepare_cached(&sql)?;
+        let rows = stmt.query_map(rusqlite::params_from_iter(args), |r| {
+            let tags: Option<String> = r.get(3)?;
+            Ok(TaggedCard {
+                oracle_id: r.get(0)?,
+                name: r.get(1)?,
+                edhrec_rank: r
+                    .get::<_, Option<i64>>(2)?
+                    .and_then(|n| u32::try_from(n).ok()),
+                tags: tags
+                    .map(|t| t.split('\u{1f}').map(str::to_owned).collect())
+                    .unwrap_or_default(),
+            })
+        })?;
+        Ok(rows.collect::<Result<_, _>>()?)
+    }
+
+    /// A card's mechanic tags (SYN-01), sorted.
+    pub fn card_tags(&self, oracle_id: &str) -> Result<Vec<String>, DbError> {
+        let mut stmt = self.conn().prepare_cached(
+            "SELECT t.tag FROM card_tags t JOIN cards c ON c.id = t.card_id
+             WHERE c.oracle_id = ?1 ORDER BY t.tag",
+        )?;
+        let rows = stmt.query_map([oracle_id], |r| r.get(0))?;
+        Ok(rows.collect::<Result<_, _>>()?)
     }
 
     /// Every card name and face name, for loose and fuzzy name matching

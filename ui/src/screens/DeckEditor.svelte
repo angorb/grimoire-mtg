@@ -82,7 +82,9 @@
   {#if deck.view && deck.view.id === id}
     <div class="panes">
       <div class="search-pane">
-        <Search deckMode={{ onadd: add, hasCommander, fit, onfit: (v: boolean) => (fit = v) }} />
+        <Search
+          deckMode={{ onadd: add, hasCommander, fit, onfit: (v: boolean) => (fit = v), deckId: id }}
+        />
       </div>
       <div class="deck-pane">
         <DeckPanel view={deck.view} onfindcommander={findCommander} />

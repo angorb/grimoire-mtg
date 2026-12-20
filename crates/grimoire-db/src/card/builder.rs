@@ -154,6 +154,19 @@ pub struct CardDbBuilder {
     conn: Option<Connection>,
     path: PathBuf,
     raw: RefCell<RawEncoder>,
+    indexed: bool,
+}
+
+/// One card as the tagger needs it (SYN-01).
+#[derive(Debug, Clone)]
+pub struct TagInput {
+    pub card_id: i64,
+    pub name: String,
+    pub layout: String,
+    pub type_line: String,
+    /// Oracle text of every face.
+    pub text: String,
+    pub keywords: Vec<String>,
 }
 
 impl CardDbBuilder {
@@ -187,7 +200,79 @@ impl CardDbBuilder {
             conn: Some(conn),
             path: path.to_path_buf(),
             raw: RefCell::new(RawEncoder::new()),
+            indexed: false,
         })
+    }
+
+    /// Builds the indexes and derived columns. `finish` does this if it
+    /// hasn't been done; call it first to read `tag_inputs`.
+    pub fn build_indexes(&mut self) -> Result<(), DbError> {
+        if !self.indexed {
+            self.conn()?.execute_batch(CREATE_INDEXES)?;
+            self.indexed = true;
+        }
+        Ok(())
+    }
+
+    /// Every card for the tagger, and every type line (cards and faces) for
+    /// the list of creature types. Call after `build_indexes`.
+    pub fn tag_inputs(&self) -> Result<(Vec<TagInput>, Vec<String>), DbError> {
+        let conn = self.conn()?;
+        let mut stmt = conn.prepare(
+            "SELECT id, name, layout, type_line, COALESCE(all_text, ''), keywords FROM cards",
+        )?;
+        let cards = stmt
+            .query_map([], |r| {
+                let keywords: String = r.get(5)?;
+                Ok(TagInput {
+                    card_id: r.get(0)?,
+                    name: r.get(1)?,
+                    layout: r.get(2)?,
+                    type_line: r.get(3)?,
+                    text: r.get(4)?,
+                    keywords: serde_json::from_str(&keywords).unwrap_or_default(),
+                })
+            })?
+            .collect::<Result<Vec<_>, _>>()?;
+        let mut stmt = conn.prepare(
+            "SELECT type_line FROM cards UNION SELECT type_line FROM faces WHERE type_line IS NOT NULL",
+        )?;
+        let lines = stmt
+            .query_map([], |r| r.get(0))?
+            .collect::<Result<Vec<String>, _>>()?;
+        Ok((cards, lines))
+    }
+
+    /// Stores the tagger's output, the tags' labels and kinds, and the
+    /// fingerprint of the rules used.
+    pub fn store_tags(
+        &self,
+        tags: &[(i64, Vec<String>)],
+        info: &[(&str, &str, &str)],
+        rules: &str,
+    ) -> Result<(), DbError> {
+        let conn = self.conn()?;
+        {
+            let mut stmt = conn.prepare(
+                "INSERT OR REPLACE INTO tag_info (tag, label, kind) VALUES (?1, ?2, ?3)",
+            )?;
+            for (tag, label, kind) in info {
+                stmt.execute(params![tag, label, kind])?;
+            }
+        }
+        {
+            let mut stmt =
+                conn.prepare("INSERT OR IGNORE INTO card_tags (card_id, tag) VALUES (?1, ?2)")?;
+            for (id, list) in tags {
+                for tag in list {
+                    stmt.execute(params![id, tag])?;
+                }
+            }
+        }
+        conn.execute_batch(
+            "CREATE INDEX IF NOT EXISTS tags_name ON card_tags (tag, card_id); ANALYZE card_tags;",
+        )?;
+        self.set_meta("tag_rules", rules)
     }
 
     fn conn(&self) -> Result<&Connection, DbError> {
@@ -443,8 +528,11 @@ impl CardDbBuilder {
             .conn
             .take()
             .ok_or(DbError::Sqlite(rusqlite::Error::InvalidQuery))?;
+        let indexed = self.indexed;
         let result = (|| {
-            conn.execute_batch(CREATE_INDEXES)?;
+            if !indexed {
+                conn.execute_batch(CREATE_INDEXES)?;
+            }
             let count = |table: &str| -> Result<u32, DbError> {
                 let n: i64 =
                     conn.query_row(&format!("SELECT COUNT(*) FROM {table}"), [], |r| r.get(0))?;

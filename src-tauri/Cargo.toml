@@ -27,6 +27,7 @@ grimoire-formats.workspace = true
 grimoire-images.workspace = true
 grimoire-scryfall = { workspace = true, features = ["specta"] }
 grimoire-search = { workspace = true, features = ["specta"] }
+grimoire-synergy.workspace = true
 
 anyhow.workspace = true
 serde.workspace = true

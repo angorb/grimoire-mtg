@@ -528,3 +528,23 @@ fn every_set_facet_term_is_valid() {
         assert_eq!(narrowed.card_total, v.count, "{}", v.term);
     }
 }
+
+#[test]
+fn tag_key_and_facet() {
+    // SYN-01: mechanic tags are searchable and shown as a facet.
+    assert_has("tag:ramp", &["Sol Ring", "Cultivate"]);
+    assert_lacks("tag:ramp", &["Lightning Bolt"]);
+    assert_has("tag:sacrifice_outlet", &["Viscera Seer"]);
+    assert_has("tag:\"card draw\"", &["Rhystic Study"]);
+    assert_has("tag:tribal:goblin", &["Krenko, Mob Boss"]);
+    let resp = run(req("tag:ramp"));
+    let group = resp
+        .facets
+        .iter()
+        .find(|g| g.kind == FacetKind::Tag)
+        .unwrap();
+    let ramp = group.values.iter().find(|v| v.value == "ramp").unwrap();
+    assert_eq!(ramp.label, "Ramp");
+    assert_eq!(ramp.term, "tag:ramp");
+    assert!(ramp.selected);
+}

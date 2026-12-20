@@ -1,6 +1,18 @@
 <script lang="ts">
   import { onMount, tick } from "svelte";
-  import type { ResultItem_Serialize as ResultItem, SortKey, Zone } from "../lib/bindings";
+  import {
+    commands,
+    type ResultItem_Serialize as ResultItem,
+    type SortKey,
+    type SuggestionView,
+    type SynergyGroupView,
+    type TagView,
+    type Zone,
+  } from "../lib/bindings";
+  import { unwrap } from "../lib/api";
+  import { deck } from "../lib/deck.svelte";
+  import OracleText from "../lib/OracleText.svelte";
+  import SynergyGroups from "../lib/SynergyGroups.svelte";
   import CardImage from "../lib/CardImage.svelte";
   import ErrorBanner from "../lib/ErrorBanner.svelte";
   import FacetPanel from "../lib/FacetPanel.svelte";
@@ -15,6 +27,8 @@
     hasCommander: boolean;
     fit: boolean;
     onfit: (fit: boolean) => void;
+    /** The open deck, for deck-aware synergy (SYN-03). */
+    deckId: number;
   };
 
   let { deckMode = null }: { deckMode?: DeckMode | null } = $props();
@@ -147,6 +161,50 @@
       }),
     );
     e.dataTransfer.setData("text/plain", card.name);
+  }
+
+  // Synergy for the selected card (SYN-03): filtered to the open deck, and
+  // refreshed when the deck changes.
+  let synergy = $state<SynergyGroupView[]>([]);
+  let cardTags = $state<TagView[]>([]);
+  let synergyLoading = $state(false);
+  const deckVersion = $derived(deckMode ? deck.view : null);
+  let shownFor = "";
+  $effect(() => {
+    const card = selected;
+    const deckId = deckMode?.deckId ?? null;
+    void deckVersion;
+    if (!card) return;
+    if (card.oracle_id !== shownFor) {
+      // A new card: don't show the last card's results meanwhile.
+      shownFor = card.oracle_id;
+      synergy = [];
+      cardTags = [];
+    }
+    let current = true;
+    synergyLoading = true;
+    void (async () => {
+      try {
+        const [groups, tags] = await Promise.all([
+          unwrap(commands.cardSynergy(card.oracle_id, deckId)),
+          unwrap(commands.cardTags(card.oracle_id)),
+        ]);
+        if (!current) return;
+        synergy = groups;
+        cardTags = tags;
+      } catch {
+        if (current) synergy = [];
+      } finally {
+        if (current) synergyLoading = false;
+      }
+    })();
+    return () => {
+      current = false;
+    };
+  });
+
+  function addSuggestion(card: SuggestionView, side: boolean) {
+    void deck.add({ oracle_id: card.oracle_id, name: card.name }, side ? "side" : "main", 1);
   }
 
   function addSelected(zone: Zone) {
@@ -370,7 +428,7 @@
         <h2>{selected.name} <ManaCost cost={selected.mana_cost} /></h2>
         <p class="muted">{selected.type_line}</p>
         {#if selected.oracle_text}
-          <p class="oracle">{selected.oracle_text}</p>
+          <p class="oracle"><OracleText text={selected.oracle_text} /></p>
         {/if}
         {#if selected.power != null && selected.toughness != null}
           <p><strong>{selected.power}/{selected.toughness}</strong></p>
@@ -386,6 +444,33 @@
         {#if search.mode === "cards" && selected.matching_printings > 1}
           <p class="muted">{selected.matching_printings} matching printings</p>
         {/if}
+        {#if cardTags.length}
+          <ul class="tags" aria-label="Synergy tags">
+            {#each cardTags as t (t.tag)}
+              <li>
+                <button
+                  class="tag"
+                  title="Search for cards tagged {t.label}"
+                  onclick={() => search.setQuery(`tag:${t.tag}`)}
+                >
+                  {t.label}
+                </button>
+              </li>
+            {/each}
+          </ul>
+        {/if}
+        <section class="synergy" aria-label="Synergy" aria-busy={synergyLoading}>
+          <h3>Synergy</h3>
+          {#if synergy.length}
+            <SynergyGroups
+              groups={synergy}
+              onadd={deckMode ? addSuggestion : null}
+              onshowall={(q) => search.setQuery(q)}
+            />
+          {:else if !synergyLoading}
+            <p class="muted">No pairings found for this card.</p>
+          {/if}
+        </section>
       </aside>
     {/if}
   </div>
@@ -613,6 +698,9 @@
     display: grid;
     gap: 0.5rem;
     align-content: start;
+    /* Rows keep their natural height when the pane scrolls; otherwise the
+       card image (sized by aspect-ratio) collapses under the content below. */
+    grid-auto-rows: max-content;
   }
   .detail h2 {
     margin: 0.25rem 0 0;
@@ -637,5 +725,22 @@
     font-size: 1.4rem;
     line-height: 1;
     padding: 0 0.25rem;
+  }
+  .tags {
+    list-style: none;
+    margin: 0.25rem 0;
+    padding: 0;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.3rem;
+  }
+  .tag {
+    font-size: 0.78rem;
+    padding: 0.05rem 0.5rem;
+    border-radius: 999px;
+  }
+  .synergy h3 {
+    font-size: 0.95rem;
+    margin: 0.75rem 0 0.4rem;
   }
 </style>

@@ -9,6 +9,7 @@ mod io;
 mod logging;
 mod search;
 mod state;
+mod synergy;
 
 use std::sync::Mutex;
 use std::sync::atomic::AtomicBool;
@@ -70,6 +71,12 @@ pub fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             decks::set_deck_view,
             decks::card_printings,
             decks::render_markdown,
+            synergy::card_synergy,
+            synergy::deck_synergy,
+            synergy::card_tags,
+            synergy::glossary,
+            synergy::dismiss_hint,
+            synergy::reset_hints,
             io::list_formats,
             io::csv_fields,
             io::looks_like_list,

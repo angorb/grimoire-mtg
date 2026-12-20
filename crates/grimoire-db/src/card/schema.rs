@@ -7,7 +7,7 @@
 
 /// Bump whenever the schema or the meaning of a column changes; existing card
 /// databases are then rebuilt from bulk data.
-pub const CARD_SCHEMA_VERSION: i64 = 2;
+pub const CARD_SCHEMA_VERSION: i64 = 3;
 
 pub(crate) const CREATE_TABLES: &str = r#"
 CREATE TABLE meta (
@@ -170,6 +170,20 @@ CREATE TABLE printings_raw (
     printing_id INTEGER PRIMARY KEY REFERENCES printings (id),
     data        BLOB NOT NULL
 ) STRICT;
+
+-- Mechanic tags from Grimoire's rules file (SYN-01), filled at ingest.
+CREATE TABLE card_tags (
+    card_id INTEGER NOT NULL REFERENCES cards (id),
+    tag     TEXT NOT NULL,
+    PRIMARY KEY (card_id, tag)
+) STRICT, WITHOUT ROWID;
+
+-- Label and kind of every tag in card_tags.
+CREATE TABLE tag_info (
+    tag   TEXT PRIMARY KEY,
+    label TEXT NOT NULL,
+    kind  TEXT NOT NULL
+) STRICT, WITHOUT ROWID;
 
 CREATE TABLE rulings (
     oracle_id    TEXT NOT NULL,

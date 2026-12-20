@@ -79,6 +79,24 @@ export const commands = {
 	cardPrintings: (oracleId: string, options?: InvokeOptions) => typedError<PrintingView_Serialize[], AppError>(__TAURI_INVOKE("card_printings", { oracleId }, options)),
 	/** Renders Markdown for a live preview (DECK-06). */
 	renderMarkdown: (text: string, options?: InvokeOptions) => __TAURI_INVOKE<string>("render_markdown", { text }, options),
+	/**
+	 * Cards that pair with a card, grouped by relationship (SYN-03). With a
+	 * deck, filtered to its format and color identity, without its cards.
+	 */
+	cardSynergy: (oracleId: string, deckId: number | null, options?: InvokeOptions) => typedError<SynergyGroupView_Serialize[], AppError>(__TAURI_INVOKE("card_synergy", { oracleId, deckId }, options)),
+	/** A deck's themes and suggestions for the strongest (SYN-04). */
+	deckSynergy: (deckId: number, options?: InvokeOptions) => typedError<DeckSynergyView_Serialize, AppError>(__TAURI_INVOKE("deck_synergy", { deckId }, options)),
+	/** A card's shown tags: staples, mechanics and tribal payoffs. */
+	cardTags: (oracleId: string, options?: InvokeOptions) => typedError<TagView[], AppError>(__TAURI_INVOKE("card_tags", { oracleId }, options)),
+	/** The keyword glossary (HELP-04), loaded once by the UI. */
+	glossary: (options?: InvokeOptions) => __TAURI_INVOKE<GlossaryEntryView[]>("glossary", undefined, options),
+	/** Hides a hint for this deck for good (HELP-02, HELP-07). */
+	dismissHint: (deckId: number, hintId: string, options?: InvokeOptions) => typedError<DeckView_Serialize, AppError>(__TAURI_INVOKE("dismiss_hint", { deckId, hintId }, options)),
+	/**
+	 * Brings back every dismissed hint, in every deck (HELP-07). Returns how
+	 * many came back.
+	 */
+	resetHints: (options?: InvokeOptions) => typedError<number, AppError>(__TAURI_INVOKE("reset_hints", undefined, options)),
 	/** Formats Grimoire reads, and which it writes. */
 	listFormats: (options?: InvokeOptions) => __TAURI_INVOKE<ListFormatInfo[]>("list_formats", undefined, options),
 	/** What a CSV column can hold, for the column mapping on review (IO-06). */
@@ -417,6 +435,18 @@ export type DeckStats = {
 	unpriced: number,
 };
 
+export type DeckSynergyView = DeckSynergyView_Serialize | DeckSynergyView_Deserialize;
+
+export type DeckSynergyView_Deserialize = {
+	themes: ThemeView[],
+	suggestions: SynergyGroupView_Deserialize[],
+};
+
+export type DeckSynergyView_Serialize = {
+	themes: ThemeView[],
+	suggestions: SynergyGroupView_Serialize[],
+};
+
 export type DeckView = DeckView_Serialize | DeckView_Deserialize;
 
 export type DeckView_Deserialize = {
@@ -438,6 +468,8 @@ export type DeckView_Deserialize = {
 	prices_as_of?: string | null,
 	/**  Tags used in any deck, most used first (DECK-05 suggestions). */
 	tag_suggestions: string[],
+	/**  Deck hints for the Stats tab (HELP-02); empty at guidance level Off. */
+	hints: HintView_Deserialize[],
 };
 
 export type DeckView_Serialize = {
@@ -459,6 +491,8 @@ export type DeckView_Serialize = {
 	prices_as_of: string | null,
 	/**  Tags used in any deck, most used first (DECK-05 suggestions). */
 	tag_suggestions: string[],
+	/**  Deck hints for the Stats tab (HELP-02); empty at guidance level Off. */
+	hints: HintView_Serialize[],
 };
 
 /**  One card in one zone (DECK-05, DECK-06). */
@@ -500,6 +534,11 @@ export type EntryView_Deserialize = {
 	printing?: PrintingView_Deserialize | null,
 	/**  Some problem names this card. */
 	flagged: boolean,
+	/**
+	 *  Category ideas from the card's staple tags: "Ramp", "Removal"
+	 *  (DECK-05). Offered in the entry editor, never applied by themselves.
+	 */
+	suggested_tags: string[],
 };
 
 export type EntryView_Serialize = {
@@ -530,6 +569,11 @@ export type EntryView_Serialize = {
 	printing: PrintingView_Serialize | null,
 	/**  Some problem names this card. */
 	flagged: boolean,
+	/**
+	 *  Category ideas from the card's staple tags: "Ramp", "Removal"
+	 *  (DECK-05). Offered in the entry editor, never applied by themselves.
+	 */
+	suggested_tags: string[],
 };
 
 /**  One card in one zone (DECK-05, DECK-06). */
@@ -576,7 +620,7 @@ export type FacetGroup = {
 };
 
 /**  The facet groups, in panel order. */
-export type FacetKind = "color" | "identity" | "type" | "subtype" | "mana_value" | "rarity" | "set" | "format" | "keyword" | "price";
+export type FacetKind = "color" | "identity" | "type" | "subtype" | "mana_value" | "rarity" | "set" | "format" | "keyword" | "tag" | "price";
 
 export type FacetValue = {
 	/**  Short machine value (`W`, `creature`, `mh3`…), e.g. for icons. */
@@ -621,8 +665,30 @@ export type FormatInfo = {
 	size: string,
 };
 
+export type GlossaryEntryView = {
+	term: string,
+	also: string[],
+	text: string,
+};
+
 /**  Novice guidance level (HELP-01). */
 export type GuidanceLevel = "off" | "light" | "detailed";
+
+export type HintView = HintView_Serialize | HintView_Deserialize;
+
+export type HintView_Deserialize = {
+	id: string,
+	text: string,
+	/**  The explanation, at guidance level Detailed. */
+	detail?: string | null,
+};
+
+export type HintView_Serialize = {
+	id: string,
+	text: string,
+	/**  The explanation, at guidance level Detailed. */
+	detail: string | null,
+};
 
 /**  Image cache size, for Settings (IMG-02). */
 export type ImageCacheUsage = {
@@ -970,12 +1036,63 @@ export type Settings_Serialize = {
 	image_cache_cap_mb: number,
 };
 
+export type SideView = "enablers" | "payoffs";
+
 /**  Sort orders (SRCH-06), plus EDHREC popularity. */
 export type SortKey = "relevance" | "name" | "mana_value" | "color" | "rarity" | "released" | "price" | "popularity";
+
+export type SuggestionView = SuggestionView_Serialize | SuggestionView_Deserialize;
+
+export type SuggestionView_Deserialize = {
+	oracle_id: string,
+	name: string,
+	mana_cost?: string | null,
+	type_line: string,
+	reason: string,
+};
+
+export type SuggestionView_Serialize = {
+	oracle_id: string,
+	name: string,
+	mana_cost: string | null,
+	type_line: string,
+	reason: string,
+};
+
+export type SynergyGroupView = SynergyGroupView_Serialize | SynergyGroupView_Deserialize;
+
+export type SynergyGroupView_Deserialize = {
+	theme: string,
+	side: SideView,
+	/**  Labels of the side's tags: "Sacrifice outlet". */
+	labels: string[],
+	cards: SuggestionView_Deserialize[],
+	total: number,
+	/**  A search for every card in the group ("Show all"). */
+	query: string,
+};
+
+export type SynergyGroupView_Serialize = {
+	theme: string,
+	side: SideView,
+	/**  Labels of the side's tags: "Sacrifice outlet". */
+	labels: string[],
+	cards: SuggestionView_Serialize[],
+	total: number,
+	/**  A search for every card in the group ("Show all"). */
+	query: string,
+};
 
 export type TagCount = {
 	tag: string,
 	count: number,
+};
+
+export type TagView = {
+	tag: string,
+	label: string,
+	/**  `staple`, `mechanic` or `tribal`. */
+	kind: string,
 };
 
 /**  Where quick-add puts a card when the line doesn't say. */
@@ -983,6 +1100,15 @@ export type TargetZone = "commander" | "companion" | "main" | "side" | "maybe";
 
 /**  Color theme (NFR-05). */
 export type Theme = "system" | "light" | "dark";
+
+export type ThemeView = {
+	theme: string,
+	cards: number,
+	enablers: number,
+	payoffs: number,
+	enabler_labels: string[],
+	payoff_labels: string[],
+};
 
 export type TypeCount = {
 	kind: PrimaryType,

@@ -20,6 +20,11 @@ impl AppError {
             details: format!("{err:#}"),
         }
     }
+
+    /// An error with no underlying cause beyond the message.
+    pub fn message(message: &str) -> Self {
+        AppError::new(message, anyhow::anyhow!("{message}"))
+    }
 }
 
 pub type CmdResult<T> = Result<T, AppError>;

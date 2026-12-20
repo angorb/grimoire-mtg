@@ -17,6 +17,7 @@
     set: "Set",
     format: "Format",
     keyword: "Keyword",
+    tag: "Synergy tag",
     price: "Price (USD)",
   };
   // Long lists start short and can be filtered.

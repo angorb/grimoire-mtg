@@ -1454,6 +1454,7 @@ dependencies = [
  "grimoire-images",
  "grimoire-scryfall",
  "grimoire-search",
+ "grimoire-synergy",
  "serde",
  "serde_json",
  "specta",
@@ -1535,6 +1536,7 @@ dependencies = [
  "futures-util",
  "grimoire-core",
  "grimoire-db",
+ "grimoire-synergy",
  "reqwest",
  "rusqlite",
  "serde",
@@ -1567,6 +1569,13 @@ dependencies = [
 [[package]]
 name = "grimoire-synergy"
 version = "0.1.0"
+dependencies = [
+ "grimoire-core",
+ "regex",
+ "serde",
+ "thiserror 2.0.21",
+ "toml",
+]
 
 [[package]]
 name = "gtk"

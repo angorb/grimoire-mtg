@@ -23,7 +23,7 @@ pub use engine::{
 };
 pub use facets::{FacetGroup, FacetKind, FacetValue, toggle};
 pub use filter::{Filter, compile};
-pub use syntax::{Node, Op, QueryError, Span, Term, parse};
+pub use syntax::{Node, Op, QueryError, Span, Term, parse, quote_value};
 
 /// Database errors while searching. Query mistakes are not errors: they come
 /// back as [`QueryProblem`]s in the response.

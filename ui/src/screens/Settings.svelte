@@ -12,6 +12,8 @@
   import ErrorBanner from "../lib/ErrorBanner.svelte";
   import { cardData } from "../lib/cardData.svelte";
   import { formatBytes, formatCount, formatDate, formatDateTime } from "../lib/format";
+  import { deck } from "../lib/deck.svelte";
+  import { guidance } from "../lib/guidance.svelte";
 
   let { info, onchange }: { info: AppInfo; onchange?: (s: Settings) => void } = $props();
   let settings = $state<Settings | null>(null);
@@ -34,6 +36,10 @@
     try {
       settings = await unwrap(commands.saveSettings($state.snapshot(settings)));
       onchange?.(settings);
+      if (guidance.level !== settings.guidance_level) {
+        guidance.level = settings.guidance_level;
+        await deck.refresh();
+      }
     } catch (e) {
       error = describeError(e);
     }
@@ -43,6 +49,19 @@
     await save();
     try {
       imageUsage = await unwrap(commands.imageCacheUsage());
+    } catch (e) {
+      error = describeError(e);
+    }
+  }
+
+  let hintsReset = $state<string | null>(null);
+
+  async function resetHints() {
+    try {
+      const n = await unwrap(commands.resetHints());
+      hintsReset =
+        n === 0 ? "No hints were dismissed." : `${n} ${n === 1 ? "hint is" : "hints are"} back.`;
+      await deck.refresh();
     } catch (e) {
       error = describeError(e);
     }
@@ -101,6 +120,24 @@
         <option value="dark">Dark</option>
       </select>
     </label>
+
+    <h2>Guidance</h2>
+    <label>
+      Hints and keyword help
+      <select bind:value={settings.guidance_level} onchange={save}>
+        <option value="off">Off</option>
+        <option value="light">Light: short hints</option>
+        <option value="detailed">Detailed: hints with an explanation</option>
+      </select>
+    </label>
+    <p class="muted">
+      Hints appear in a deck's Stats tab; keyword definitions appear when you point at a term in
+      rules text. Off hides both. Synergy reasons always show.
+    </p>
+    <div class="row">
+      <button onclick={resetHints}>Reset hints</button>
+      {#if hintsReset}<span class="muted" role="status">{hintsReset}</span>{/if}
+    </div>
   {/if}
 
   <h2>Card data</h2>
@@ -228,5 +265,14 @@
     gap: 0.75rem;
     align-items: center;
     justify-content: space-between;
+  }
+  .muted {
+    color: var(--muted);
+    font-size: 0.9rem;
+  }
+  .row {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
   }
 </style>

@@ -7,7 +7,9 @@
     Zone,
   } from "./bindings";
   import CardImage from "./CardImage.svelte";
+  import DeckHints from "./DeckHints.svelte";
   import DeckStatsPanel from "./DeckStatsPanel.svelte";
+  import DeckSynergyPanel from "./DeckSynergyPanel.svelte";
   import EntryEditor from "./EntryEditor.svelte";
   import ErrorBanner from "./ErrorBanner.svelte";
   import ManaCost from "./ManaCost.svelte";
@@ -27,7 +29,7 @@
   // The deck side of the editor (DECK-03..09).
   let { view, onfindcommander }: { view: DeckView; onfindcommander: () => void } = $props();
 
-  type Tab = "cards" | "stats" | "notes";
+  type Tab = "cards" | "stats" | "synergy" | "notes";
   let tab = $state<Tab>("cards");
   let expanded = $state<string | null>(null);
   let showProblems = $state(false);
@@ -209,7 +211,7 @@
   {/if}
 
   <div class="tabs" role="tablist">
-    {#each [["cards", "Cards"], ["stats", "Stats"], ["notes", "Description"]] as [id, label] (id)}
+    {#each [["cards", "Cards"], ["stats", "Stats"], ["synergy", "Synergy"], ["notes", "Description"]] as [id, label] (id)}
       <button role="tab" aria-selected={tab === id} onclick={() => (tab = id as Tab)}>
         {label}
       </button>
@@ -326,7 +328,11 @@
             </div>
             {#each g.entries.filter((e) => expanded === entryKey(e)) as e (entryKey(e))}
               <p class="stack-name"><strong>{e.name}</strong></p>
-              <EntryEditor entry={e} {zones} suggestions={view.tag_suggestions} />
+              <EntryEditor
+                entry={e}
+                {zones}
+                suggestions={[...new Set([...e.suggested_tags, ...view.tag_suggestions])]}
+              />
             {/each}
           {:else}
             <ul class="entries">
@@ -368,7 +374,11 @@
                     <span class="price">{priceText(e)}</span>
                   </div>
                   {#if expanded === entryKey(e)}
-                    <EntryEditor entry={e} {zones} suggestions={view.tag_suggestions} />
+                    <EntryEditor
+                      entry={e}
+                      {zones}
+                      suggestions={[...new Set([...e.suggested_tags, ...view.tag_suggestions])]}
+                    />
                   {/if}
                 </li>
               {/each}
@@ -378,7 +388,10 @@
       </div>
     {/each}
   {:else if tab === "stats"}
+    <DeckHints hints={view.hints} />
     <DeckStatsPanel stats={view.stats} pricesAsOf={view.prices_as_of} />
+  {:else if tab === "synergy"}
+    <DeckSynergyPanel {view} />
   {:else}
     <div class="notes">
       {#if editingDescription}

@@ -189,6 +189,17 @@ pub fn reopen_card_db(state: &AppState) {
             None
         }
     };
+    // Card data tagged with other rules than this version's is rebuilt too,
+    // like a file from an older schema (SYN-01).
+    let rules = grimoire_synergy::fingerprint(grimoire_synergy::BUNDLED_RULES);
+    let opened = opened.filter(|db| {
+        let current = db.meta("tag_rules").ok().flatten();
+        if current.as_deref() != Some(rules.as_str()) {
+            tracing::info!(?current, %rules, "card data was tagged with other rules; rebuilding");
+            return false;
+        }
+        true
+    });
     // A current file that did not open is from an older schema: rebuild.
     let outdated = opened.is_none() && matches!(state.store.current_path(), Ok(Some(_)));
     state

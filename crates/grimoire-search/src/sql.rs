@@ -276,6 +276,10 @@ fn write(f: &Filter, sql: &mut Sql) -> String {
                  AND k.keyword = {p} COLLATE NOCASE)"
             )
         }
+        Filter::Tag(t) => {
+            let p = sql.bind(t.clone());
+            format!("EXISTS (SELECT 1 FROM card_tags g WHERE g.card_id = c.id AND g.tag = {p})")
+        }
         Filter::Artist(a) => {
             let p = sql.bind(contains_pattern(a));
             format!("p.artist LIKE {p} ESCAPE '\\'")
