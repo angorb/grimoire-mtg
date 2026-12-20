@@ -1,0 +1,46 @@
+[workspace]
+resolver = "3"
+members = ["crates/*", "src-tauri"]
+default-members = ["crates/*", "src-tauri"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.88"
+license = "MIT OR Apache-2.0"
+repository = "https://github.com/grimoire-mtg/grimoire"
+publish = false
+
+[workspace.dependencies]
+grimoire-core = { path = "crates/grimoire-core" }
+grimoire-db = { path = "crates/grimoire-db" }
+grimoire-scryfall = { path = "crates/grimoire-scryfall" }
+
+anyhow = "1"
+directories = "6"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+thiserror = "2"
+tracing = "0.1"
+time = { version = "0.3", features = ["serde", "formatting", "parsing", "macros"] }
+rusqlite = { version = "0.44", features = ["bundled"] }
+tempfile = "3"
+specta = { version = "=2.0.0-rc.29", features = ["derive"] }
+
+[workspace.lints.rust]
+unsafe_code = "forbid"
+
+[workspace.lints.clippy]
+unwrap_used = "deny"
+expect_used = "deny"
+dbg_macro = "deny"
+todo = "warn"
+
+[profile.release]
+codegen-units = 1
+lto = "thin"
+strip = "debuginfo"
+
+# Ingest is CPU-bound JSON + SQLite work; keep dev/test builds of dependencies optimized.
+[profile.dev.package."*"]
+opt-level = 2

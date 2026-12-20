@@ -1,0 +1,11 @@
+/target
+node_modules/
+/ui/dist
+/src-tauri/gen/schemas
+*.sqlite
+*.sqlite-journal
+*.sqlite-wal
+*.sqlite-shm
+.DS_Store
+/fixtures/.cache
+KICKOFF.md

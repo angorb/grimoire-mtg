@@ -1,0 +1,27 @@
+[package]
+name = "grimoire-core"
+description = "Domain types shared by every Grimoire crate."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[features]
+# Derive `specta::Type` so the Tauri layer can generate TypeScript bindings (TECH-06).
+specta = ["dep:specta"]
+
+[dependencies]
+directories.workspace = true
+serde.workspace = true
+thiserror.workspace = true
+time.workspace = true
+specta = { workspace = true, optional = true }
+
+[dev-dependencies]
+serde_json.workspace = true
+tempfile.workspace = true
+
+[lints]
+workspace = true
