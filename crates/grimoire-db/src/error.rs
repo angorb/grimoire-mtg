@@ -33,6 +33,10 @@ pub enum DbError {
         #[source]
         source: serde_json::Error,
     },
+    #[error("{0} not found")]
+    NotFound(&'static str),
+    #[error("{0}")]
+    Invalid(String),
     #[error("i/o error on {path}: {source}")]
     Io {
         path: PathBuf,

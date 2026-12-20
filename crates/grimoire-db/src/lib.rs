@@ -7,10 +7,12 @@
 //!   ([`card`]).
 
 pub mod card;
+pub mod decks;
 pub mod error;
 pub mod migrate;
 pub mod user;
 
 pub use card::{CardDb, CardStore};
+pub use decks::{DeckSummary, FolderRow, StoredDeck};
 pub use error::DbError;
 pub use user::UserDb;

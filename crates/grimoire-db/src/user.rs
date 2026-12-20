@@ -1,4 +1,5 @@
-//! The user database: settings now, decks and notes from M3 (ARCH-02).
+//! The user database: settings, decks and notes (ARCH-02). Deck queries live
+//! in [`crate::decks`].
 
 use std::path::{Path, PathBuf};
 
@@ -16,13 +17,54 @@ const MIGRATIONS: &[&str] = &[
         key   TEXT PRIMARY KEY NOT NULL,
         value TEXT NOT NULL
     ) STRICT;",
+    // v2: decks (M3, DECK-01..06). Cards are referenced by Oracle id so decks
+    // survive card-data rebuilds.
+    "CREATE TABLE folders (
+        id        INTEGER PRIMARY KEY,
+        parent_id INTEGER REFERENCES folders (id) ON DELETE CASCADE,
+        name      TEXT NOT NULL,
+        position  INTEGER NOT NULL DEFAULT 0
+    ) STRICT;
+    CREATE TABLE decks (
+        id          INTEGER PRIMARY KEY,
+        uuid        TEXT NOT NULL UNIQUE,
+        folder_id   INTEGER REFERENCES folders (id) ON DELETE SET NULL,
+        name        TEXT NOT NULL,
+        format      TEXT NOT NULL,
+        description TEXT NOT NULL DEFAULT '',
+        view        TEXT NOT NULL DEFAULT '{}',
+        created_at  TEXT NOT NULL,
+        updated_at  TEXT NOT NULL,
+        deleted_at  TEXT
+    ) STRICT;
+    CREATE TABLE deck_entries (
+        id          INTEGER PRIMARY KEY,
+        deck_id     INTEGER NOT NULL REFERENCES decks (id) ON DELETE CASCADE,
+        zone        TEXT NOT NULL
+                    CHECK (zone IN ('commander', 'companion', 'main', 'side', 'maybe')),
+        oracle_id   TEXT NOT NULL,
+        name        TEXT NOT NULL,
+        printing_id TEXT,
+        quantity    INTEGER NOT NULL CHECK (quantity > 0),
+        note        TEXT NOT NULL DEFAULT '',
+        position    INTEGER NOT NULL DEFAULT 0,
+        UNIQUE (deck_id, zone, oracle_id)
+    ) STRICT;
+    CREATE TABLE entry_tags (
+        entry_id INTEGER NOT NULL REFERENCES deck_entries (id) ON DELETE CASCADE,
+        tag      TEXT NOT NULL,
+        position INTEGER NOT NULL,
+        PRIMARY KEY (entry_id, tag)
+    ) STRICT, WITHOUT ROWID;
+    CREATE INDEX decks_folder ON decks (folder_id);
+    CREATE INDEX entries_oracle ON deck_entries (oracle_id);",
 ];
 
 const SETTINGS_KEY: &str = "settings";
 
 /// Handle to the user database.
 pub struct UserDb {
-    conn: Connection,
+    pub(crate) conn: Connection,
     path: Option<PathBuf>,
 }
 
@@ -42,6 +84,7 @@ impl UserDb {
     /// An in-memory database for tests.
     pub fn open_in_memory() -> Result<Self, DbError> {
         let mut conn = Connection::open_in_memory()?;
+        conn.pragma_update(None, "foreign_keys", "ON")?;
         migrate::run(&mut conn, None, MIGRATIONS)?;
         Ok(UserDb { conn, path: None })
     }
