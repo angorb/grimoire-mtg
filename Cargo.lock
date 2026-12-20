@@ -1429,7 +1429,9 @@ dependencies = [
  "anyhow",
  "grimoire-core",
  "grimoire-db",
+ "grimoire-images",
  "grimoire-scryfall",
+ "grimoire-search",
  "serde",
  "serde_json",
  "specta",
@@ -1481,6 +1483,13 @@ version = "0.1.0"
 [[package]]
 name = "grimoire-images"
 version = "0.1.0"
+dependencies = [
+ "rusqlite",
+ "tempfile",
+ "thiserror 2.0.21",
+ "time",
+ "tracing",
+]
 
 [[package]]
 name = "grimoire-scryfall"
@@ -1506,6 +1515,18 @@ dependencies = [
 [[package]]
 name = "grimoire-search"
 version = "0.1.0"
+dependencies = [
+ "grimoire-core",
+ "grimoire-db",
+ "grimoire-scryfall",
+ "rusqlite",
+ "serde",
+ "specta",
+ "tempfile",
+ "thiserror 2.0.21",
+ "time",
+ "tracing",
+]
 
 [[package]]
 name = "grimoire-synergy"

@@ -8,8 +8,22 @@ license.workspace = true
 repository.workspace = true
 publish.workspace = true
 
-[dependencies]
+[features]
+specta = ["dep:specta", "grimoire-core/specta"]
 
+[dependencies]
+grimoire-core.workspace = true
+grimoire-db.workspace = true
+rusqlite = { workspace = true, features = ["functions"] }
+serde.workspace = true
+specta = { workspace = true, optional = true }
+thiserror.workspace = true
+tracing.workspace = true
+
+[dev-dependencies]
+grimoire-scryfall.workspace = true
+tempfile.workspace = true
+time.workspace = true
 
 [lints]
 workspace = true
