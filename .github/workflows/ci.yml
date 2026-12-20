@@ -1,0 +1,106 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+  RUSTFLAGS: -D warnings
+
+jobs:
+  # Quality bar (NFR-07): fmt, clippy -D warnings, tests, bindings drift, UI lint + typecheck.
+  check:
+    name: Check (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-22.04, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+      - name: Build UI (embedded by the Tauri crate)
+        run: npm --workspace ui run build
+      - name: cargo fmt
+        run: cargo fmt --all --check
+      - name: cargo clippy
+        run: cargo clippy --workspace --all-targets --locked -- -D warnings
+      - name: cargo test
+        run: cargo test --workspace --locked
+      - name: TypeScript bindings are up to date
+        shell: bash
+        run: git diff --exit-code -- ui/src/lib/bindings.ts
+      - name: UI lint
+        run: npm run ui:lint
+      - name: UI typecheck
+        run: npm run ui:check
+
+  # Dependency licenses, advisories and sources (TECH-09).
+  deny:
+    name: cargo-deny
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: EmbarkStudios/cargo-deny-action@v2
+        with:
+          command: check advisories bans licenses sources
+
+  # Installers + launch smoke test (M0 exit criteria: the app launches on all three OSes).
+  build:
+    name: Build (${{ matrix.name }})
+    needs: check
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: linux
+            os: ubuntu-22.04
+            args: ""
+            binary: target/release/grimoire
+            bundles: target/release/bundle
+          - name: macos-universal
+            os: macos-latest
+            args: --target universal-apple-darwin
+            binary: target/universal-apple-darwin/release/grimoire
+            bundles: target/universal-apple-darwin/release/bundle
+          - name: windows
+            os: windows-latest
+            args: ""
+            binary: target/release/grimoire.exe
+            bundles: target/release/bundle
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+        with:
+          targets: ${{ matrix.name == 'macos-universal' && 'aarch64-apple-darwin,x86_64-apple-darwin' || '' }}
+      - name: Build installers
+        run: npx tauri build ${{ matrix.args }}
+      - name: Launch smoke test
+        shell: bash
+        env:
+          GRIMOIRE_SMOKE_TEST: "1"
+        run: |
+          if [ "$RUNNER_OS" = "Linux" ]; then
+            xvfb-run -a "${{ matrix.binary }}"
+          else
+            "${{ matrix.binary }}"
+          fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: grimoire-${{ matrix.name }}
+          path: |
+            ${{ matrix.bundles }}/**/*.deb
+            ${{ matrix.bundles }}/**/*.rpm
+            ${{ matrix.bundles }}/**/*.AppImage
+            ${{ matrix.bundles }}/**/*.dmg
+            ${{ matrix.bundles }}/**/*.msi
+            ${{ matrix.bundles }}/**/*-setup.exe
+          if-no-files-found: error
