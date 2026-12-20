@@ -2,6 +2,7 @@
 
 mod commands;
 mod data;
+mod decks;
 mod error;
 mod images;
 mod logging;
@@ -47,6 +48,27 @@ pub fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             data::clear_image_cache,
             search::search,
             search::toggle_facet,
+            decks::deck_formats,
+            decks::list_library,
+            decks::create_deck,
+            decks::duplicate_deck,
+            decks::move_deck,
+            decks::trash_deck,
+            decks::restore_deck,
+            decks::purge_deck,
+            decks::empty_trash,
+            decks::create_folder,
+            decks::rename_folder,
+            decks::move_folder,
+            decks::delete_folder,
+            decks::open_deck,
+            decks::edit_deck,
+            decks::undo_deck,
+            decks::redo_deck,
+            decks::quick_add,
+            decks::set_deck_view,
+            decks::card_printings,
+            decks::render_markdown,
         ])
         .events(collect_events![data::DataJobEvent, data::UpdateStatusEvent])
 }
@@ -110,6 +132,7 @@ pub fn run() -> anyhow::Result<()> {
             smoke_test,
         })
         .manage(data::DataJob::default())
+        .manage(decks::OpenDecks::default())
         .invoke_handler(builder.invoke_handler())
         .register_asynchronous_uri_scheme_protocol(images::SCHEME, |ctx, request, responder| {
             images::handle(
@@ -122,6 +145,7 @@ pub fn run() -> anyhow::Result<()> {
             builder.mount_events(app)?;
             data::reopen_card_db(&app.state::<AppState>());
             search::spawn_preload(app.handle().clone());
+            decks::refresh_pins(app.handle());
             data::spawn_launch_check(app.handle().clone());
             Ok(())
         })

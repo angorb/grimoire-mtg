@@ -23,6 +23,7 @@ tauri-build = { version = "2", features = [] }
 [dependencies]
 grimoire-core = { workspace = true, features = ["specta"] }
 grimoire-db.workspace = true
+grimoire-formats.workspace = true
 grimoire-images.workspace = true
 grimoire-scryfall = { workspace = true, features = ["specta"] }
 grimoire-search = { workspace = true, features = ["specta"] }
