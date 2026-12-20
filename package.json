@@ -1,0 +1,18 @@
+{
+  "name": "grimoire",
+  "private": true,
+  "license": "MIT OR Apache-2.0",
+  "workspaces": [
+    "ui"
+  ],
+  "scripts": {
+    "tauri": "tauri",
+    "dev": "tauri dev",
+    "build": "tauri build",
+    "ui:check": "npm --workspace ui run check",
+    "ui:lint": "npm --workspace ui run lint"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "^2.13.1"
+  }
+}

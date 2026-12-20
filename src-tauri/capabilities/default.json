@@ -1,0 +1,7 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "default",
+  "description": "Permissions for the main window. App commands are allowed by default; no plugin APIs are exposed to the webview.",
+  "windows": ["main"],
+  "permissions": ["core:default"]
+}
