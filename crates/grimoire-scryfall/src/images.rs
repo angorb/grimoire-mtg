@@ -9,6 +9,9 @@
 
 use std::collections::BTreeMap;
 
+use grimoire_db::{CardDb, DbError};
+use rusqlite::OptionalExtension;
+
 const HOST: &str = "https://cards.scryfall.io";
 
 /// The image variants Scryfall serves: `(key, path, extension)`.
@@ -44,6 +47,62 @@ pub fn url(scryfall_id: &str, side: &str, version: &str, variant: &str) -> Optio
     Some(format!(
         "{HOST}/{path}/{side}/{a}/{b}/{scryfall_id}.{ext}?{version}"
     ))
+}
+
+/// Looks up the URL of a printing's image (IMG-01): `variant` is an
+/// `image_uris` key (`small`, `normal`, `large`, `png`, `art_crop`…), `face`
+/// the face index (0 for single-faced cards). `None` when the printing or
+/// that face has no image.
+pub fn printing_url(
+    db: &CardDb,
+    scryfall_id: &str,
+    variant: &str,
+    face: usize,
+) -> Result<Option<String>, DbError> {
+    let row: Option<(Option<String>, Option<String>, Option<String>)> = db
+        .conn()
+        .prepare_cached(
+            "SELECT image_version, image_sides, image_uris FROM printings WHERE scryfall_id = ?1",
+        )?
+        .query_row([scryfall_id], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))
+        .optional()?;
+    let Some((version, sides, uris)) = row else {
+        return Ok(None);
+    };
+    if let (Some(version), Some(sides)) = (version, sides) {
+        return Ok(sides
+            .split(',')
+            .nth(face)
+            .and_then(|side| url(scryfall_id, side, &version, variant)));
+    }
+    let Some(json) = uris else { return Ok(None) };
+    let faces: Vec<Option<BTreeMap<String, String>>> =
+        serde_json::from_str(&json).unwrap_or_default();
+    Ok(faces
+        .get(face)
+        .and_then(Option::as_ref)
+        .and_then(|f| f.get(variant))
+        .cloned())
+}
+
+/// The SVG URL of a symbol such as `{W/U}` (IMG-07).
+pub fn symbol_url(db: &CardDb, symbol: &str) -> Result<Option<String>, DbError> {
+    Ok(db
+        .conn()
+        .prepare_cached("SELECT svg_uri FROM symbols WHERE symbol = ?1")?
+        .query_row([symbol], |r| r.get(0))
+        .optional()?
+        .flatten())
+}
+
+/// The SVG URL of a set's symbol (IMG-07).
+pub fn set_icon_url(db: &CardDb, code: &str) -> Result<Option<String>, DbError> {
+    Ok(db
+        .conn()
+        .prepare_cached("SELECT icon_svg_uri FROM sets WHERE code = ?1")?
+        .query_row([code], |r| r.get(0))
+        .optional()?
+        .flatten())
 }
 
 /// Returns the compact form if `uris` is exactly the known variant set and every

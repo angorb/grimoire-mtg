@@ -231,6 +231,59 @@ impl ScryfallClient {
         serde_json::from_slice(&bytes).map_err(|source| NetError::Json { url, source })
     }
 
+    /// GETs a small file (card image, symbol SVG) through the download pool
+    /// (NET-03). Only Scryfall's file hosts are allowed. Retries 429 and 5xx
+    /// with backoff. Returns the body and its content type.
+    pub async fn fetch_bytes(&self, url: &str) -> Result<(Vec<u8>, Option<String>), NetError> {
+        let parsed = self.check_host(url)?;
+        let mut attempt = 0;
+        loop {
+            let resp = {
+                let _permit = self
+                    .inner
+                    .downloads
+                    .acquire()
+                    .await
+                    .map_err(|_| NetError::Cancelled)?;
+                let resp = self
+                    .inner
+                    .http
+                    .get(parsed.clone())
+                    .header(header::ACCEPT, HeaderValue::from_static("*/*"))
+                    .send()
+                    .await?;
+                let status = resp.status();
+                if status.is_success() {
+                    let content_type = resp
+                        .headers()
+                        .get(header::CONTENT_TYPE)
+                        .and_then(|v| v.to_str().ok())
+                        .map(|v| v.split(';').next().unwrap_or(v).trim().to_owned());
+                    let bytes = resp.bytes().await?;
+                    return Ok((bytes.to_vec(), content_type));
+                }
+                resp
+            };
+            let status = resp.status();
+            let retryable = status == StatusCode::TOO_MANY_REQUESTS || status.is_server_error();
+            if !retryable || attempt >= self.inner.cfg.max_retries {
+                return Err(if status == StatusCode::TOO_MANY_REQUESTS {
+                    NetError::RateLimited
+                } else {
+                    NetError::Status {
+                        url: url.to_owned(),
+                        status,
+                    }
+                });
+            }
+            let delay = retry_after(&resp)
+                .unwrap_or_else(|| self.inner.cfg.base_backoff * 2u32.saturating_pow(attempt));
+            tracing::debug!(%url, %status, ?delay, attempt, "retrying file request");
+            tokio::time::sleep(delay).await;
+            attempt += 1;
+        }
+    }
+
     /// Downloads `url` to `dest`, reporting progress and resuming a previous
     /// partial download when the server allows it (HTTP Range + `If-Range`).
     ///

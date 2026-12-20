@@ -483,3 +483,58 @@ async fn failed_update_keeps_existing_data() {
         316
     );
 }
+
+/// Image/symbol fetches use the download pool, send the User-Agent, return the
+/// content type and retry a 503 (NET-01, NET-03).
+#[tokio::test]
+async fn fetch_bytes_returns_content_type_and_retries() {
+    let server = MockServer::start().await;
+    Mock::given(method("GET"))
+        .and(path("/img.jpg"))
+        .respond_with(ResponseTemplate::new(503))
+        .up_to_n_times(1)
+        .mount(&server)
+        .await;
+    Mock::given(method("GET"))
+        .and(path("/img.jpg"))
+        .and(header(
+            "user-agent",
+            "Grimoire/test (+https://example.invalid)",
+        ))
+        .respond_with(
+            ResponseTemplate::new(200)
+                .insert_header("content-type", "image/jpeg; charset=binary")
+                .set_body_bytes(body(64)),
+        )
+        .mount(&server)
+        .await;
+    let c = client(&server);
+    let (bytes, content_type) = c
+        .fetch_bytes(&format!("{}/img.jpg", server.uri()))
+        .await
+        .unwrap();
+    assert_eq!(bytes, body(64));
+    assert_eq!(content_type.as_deref(), Some("image/jpeg"));
+
+    Mock::given(method("GET"))
+        .and(path("/missing.jpg"))
+        .respond_with(ResponseTemplate::new(404))
+        .expect(1)
+        .mount(&server)
+        .await;
+    let err = c
+        .fetch_bytes(&format!("{}/missing.jpg", server.uri()))
+        .await
+        .unwrap_err();
+    assert!(matches!(err, NetError::Status { .. }), "{err}");
+}
+
+#[tokio::test]
+async fn fetch_bytes_refuses_other_hosts_by_default() {
+    let c = ScryfallClient::new(ClientConfig::default()).unwrap();
+    let err = c
+        .fetch_bytes("https://example.com/x.jpg")
+        .await
+        .unwrap_err();
+    assert!(matches!(err, NetError::HostNotAllowed(_)), "{err}");
+}
