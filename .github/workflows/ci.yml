@@ -43,6 +43,8 @@ jobs:
         run: npm run ui:lint
       - name: UI typecheck
         run: npm run ui:check
+      - name: Theme contrast (WCAG AA)
+        run: npm run ui:contrast
 
   # Dependency licenses, advisories and sources (TECH-09).
   deny:

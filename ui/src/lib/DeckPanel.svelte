@@ -507,7 +507,7 @@
     flex-wrap: wrap;
   }
   .legality {
-    color: #2f7d32;
+    color: var(--ok);
     border-color: currentColor;
   }
   .legality.bad {
@@ -549,7 +549,7 @@
     flex: 1;
     font: inherit;
     padding: 0.3rem 0.55rem;
-    border: 1px solid var(--border);
+    border: 1px solid var(--control-border);
     border-radius: 6px;
     background: var(--surface);
     color: var(--text);
@@ -722,7 +722,7 @@
     width: 100%;
     font: inherit;
     padding: 0.5rem;
-    border: 1px solid var(--border);
+    border: 1px solid var(--control-border);
     border-radius: 6px;
     background: var(--surface);
     color: var(--text);

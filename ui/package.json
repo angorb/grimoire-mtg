@@ -10,7 +10,8 @@
     "preview": "vite preview",
     "check": "svelte-check --tsconfig ./tsconfig.json --fail-on-warnings",
     "lint": "eslint . && prettier --check .",
-    "format": "prettier --write ."
+    "format": "prettier --write .",
+    "contrast": "node scripts/contrast.mjs"
   },
   "dependencies": {
     "@tauri-apps/api": "^2.13.0"

@@ -9,6 +9,9 @@
   --accent-text: #ffffff;
   --danger: #a3262b;
   --focus: #2f6fdf;
+  /* Edges of text fields and selects: 3:1 against the background (WCAG 1.4.11). */
+  --control-border: #847b93;
+  --ok: #2f7d32;
   font-family:
     system-ui,
     -apple-system,
@@ -32,6 +35,9 @@
     --accent: #b99cf0;
     --accent-text: #15121b;
     --danger: #ff8a8f;
+    --control-border: #7d7393;
+    --ok: #7fd08a;
+    --focus: #6c9cff;
     --set-icon-filter: invert(1);
   }
 }
@@ -45,6 +51,9 @@
   --accent: #b99cf0;
   --accent-text: #15121b;
   --danger: #ff8a8f;
+  --control-border: #7d7393;
+  --ok: #7fd08a;
+  --focus: #6c9cff;
   --set-icon-filter: invert(1);
 }
 
@@ -109,7 +118,7 @@ select {
   font: inherit;
   color: inherit;
   background: var(--surface);
-  border: 1px solid var(--border);
+  border: 1px solid var(--control-border);
   border-radius: 6px;
   padding: 0.25rem 0.5rem;
 }

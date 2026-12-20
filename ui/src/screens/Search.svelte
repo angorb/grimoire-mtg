@@ -61,8 +61,17 @@
     if (e.key !== "Escape" || !selected || e.defaultPrevented) return;
     const t = e.target as HTMLElement | null;
     if (t?.closest("input, textarea, select, dialog")) return;
+    closeDetails();
+  }
+
+  /** The result that opened the details, to return focus to (NFR-05). */
+  let opener: HTMLElement | null = null;
+
+  function closeDetails() {
     selected = null;
-    input?.focus();
+    if (opener?.isConnected) opener.focus();
+    else input?.focus();
+    opener = null;
   }
 
   // Infinite scroll: load the next page when the end of the list is near.
@@ -113,6 +122,7 @@
   }
 
   function open(card: ResultItem) {
+    opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     selected = card;
     face = 0;
   }
@@ -141,8 +151,8 @@
       End: items.length - 1 - i,
     };
     if (e.key === "Escape") {
-      selected = null;
-      input?.focus();
+      if (selected) closeDetails();
+      else input?.focus();
       return;
     }
     if (deckMode && !e.metaKey && !e.ctrlKey && !e.altKey) {
@@ -440,9 +450,7 @@
 
     {#if selected}
       <aside class="detail" aria-label="Card details">
-        <button class="close" aria-label="Close details" onclick={() => (selected = null)}>
-          ×
-        </button>
+        <button class="close" aria-label="Close details" onclick={closeDetails}> × </button>
         <CardImage card={selected} size="large" {face} />
         {#if deckMode}
           <div class="add-buttons" role="group" aria-label="Add to deck">
@@ -536,7 +544,7 @@
   .box input {
     position: relative;
     width: 100%;
-    border-color: var(--border);
+    border-color: var(--control-border);
     border-radius: 8px;
     background: transparent;
     color: var(--text);

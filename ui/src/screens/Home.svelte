@@ -72,10 +72,6 @@
     font-weight: 600;
     font-variant-numeric: tabular-nums;
   }
-  .muted {
-    color: var(--muted);
-    margin: 0;
-  }
   .update {
     display: flex;
     gap: 1rem;
