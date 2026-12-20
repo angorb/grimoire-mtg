@@ -48,3 +48,9 @@ Small decisions not covered by `requirements.md` §13. One line each: date, deci
 | 2026-12-20 | Markdown (deck descriptions, notes) is rendered in Rust with `pulldown-cmark`; raw HTML is escaped and only http(s)/mailto links are kept. | Safe output without a sanitizer dependency. |
 | 2026-12-20 | Undo/redo history is kept in memory per deck for the session (cap 500); every edit is saved to SQLite immediately. | Autosave without a persisted history table. |
 | 2026-12-20 | Deck tags are manual in M3, suggested from tags already used; synergy-based default categories arrive with M5. | DECK-05 defaults depend on SYN tags. |
+| 2026-12-20 | Links in rendered Markdown are shown but not followed; the webview never navigates and the backend still opens only its closed list of URLs. | Keeps the "no arbitrary URL opening" rule from M0; can revisit with an explicit "open link" action. |
+| 2026-12-20 | Quick-add accepts a pasted multi-line list and adds it line by line; lines that fail stay in the box. | Covers "or paste a list" (HELP-05) before M4's full importers. |
+| 2026-12-20 | The deck view (entries + display data + problems + stats) is assembled in the Tauri layer from `grimoire-db` lookups and `grimoire-core::deck`; all rules live in core. | Assembly only; keeps IPC types in one place without a specta feature on `grimoire-db`. |
+| 2026-12-20 | In Brawl, a colorless commander allows basic lands of any type (the "one basic land type" limit is not checked). | Rare case; avoids a rule that needs land-type bookkeeping. |
+| 2026-12-20 | The "Fits this deck" search toggle is off by default. | Search behaves the same everywhere unless asked. |
+| 2026-12-20 | Images of cards in decks outside the trash are pinned in the image cache (normal size, every face), refreshed in the background after edits. | IMG-04: deck images never evicted. |
