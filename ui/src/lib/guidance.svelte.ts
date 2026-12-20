@@ -49,7 +49,8 @@ class Guidance {
 
   /** Glossary terms in a text, the first time each appears. */
   matches(text: string): GlossaryMatch[] {
-    if (this.level === "off" || !this.#pattern) return [];
+    // Reading `entries` makes callers re-run once the glossary has loaded.
+    if (this.level === "off" || this.entries.length === 0 || !this.#pattern) return [];
     const out: GlossaryMatch[] = [];
     const seen: string[] = [];
     for (const m of text.matchAll(this.#pattern)) {
