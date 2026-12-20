@@ -3,7 +3,7 @@
   "productName": "Grimoire",
   "mainBinaryName": "grimoire",
   "version": "0.1.0",
-  "identifier": "io.github.grimoire-mtg.grimoire",
+  "identifier": "io.github.angorb.grimoire",
   "build": {
     "beforeDevCommand": "npm --workspace ui run dev",
     "devUrl": "http://localhost:1420",

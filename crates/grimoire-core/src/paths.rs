@@ -7,7 +7,7 @@ use serde::Serialize;
 /// Reverse-DNS qualifier/organization used to derive the OS directories.
 /// Must match the Tauri bundle identifier's prefix.
 const QUALIFIER: &str = "io.github";
-const ORGANIZATION: &str = "grimoire-mtg";
+const ORGANIZATION: &str = "angorb";
 
 /// Errors resolving or creating app directories.
 #[derive(Debug, thiserror::Error)]

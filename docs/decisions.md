@@ -11,7 +11,7 @@ Small decisions not covered by `requirements.md` §13. One line each: date, deci
 | 2026-12-20 | Settings are stored as a JSON blob in a `kv` table of the user database, with `#[serde(default)]` on every field. | ARCH-02 puts settings in the user DB; JSON keeps adding settings migration-free. |
 | 2026-12-20 | User DB schema version in `PRAGMA user_version`; backup via `VACUUM INTO <file>.v<N>.bak` before migrating. | ARCH-03 with no extra dependency; `VACUUM INTO` gives a consistent copy even in WAL mode. |
 | 2026-12-20 | Update check frequency setting `daily`/`weekly` (default weekly), never more than once per 24 h. | Reconciles DATA-06 ("at most once per 24 h") with DATA-07 ("default: notify, weekly"). |
-| 2026-12-20 | OS directories from `directories::ProjectDirs("io.github", "grimoire-mtg", "Grimoire")`; logs in the local data dir under `logs/`. | TECH-08; matches the Tauri identifier `io.github.grimoire-mtg.grimoire` (placeholder, see open questions). |
+| 2026-12-20 | OS directories from `directories::ProjectDirs("io.github", "angorb", "Grimoire")`; logs in the local data dir under `logs/`. | TECH-08; matches the Tauri identifier `io.github.angorb.grimoire` and the repo `angorb/grimoire-mtg`. |
 | 2026-12-20 | Logs: `tracing-appender` daily rotation, 7 files kept; level via `GRIMOIRE_LOG`. | ARCH-06 with the standard tracing stack. |
 | 2026-12-20 | The webview cannot open arbitrary URLs: `open_link` takes a closed enum and `open_folder` a closed folder list; no plugin APIs are exposed to JS. | Smallest possible capability surface. |
 | 2026-12-20 | npm workspaces: root `package.json` holds the Tauri CLI, `ui/` holds the frontend; TypeScript pinned to 6.0.x. | Tauri CLI finds `src-tauri/` from the root; typescript-eslint does not yet support TS 7. |
@@ -30,3 +30,4 @@ Small decisions not covered by `requirements.md` §13. One line each: date, deci
 | 2026-12-20 | Records that are valid JSON but unusable (e.g. no Oracle ID) are skipped and counted; invalid JSON aborts the ingest. | A single odd card never blocks an update; a truncated file never installs. |
 | 2026-12-20 | Progress events throttled to 10/s (and on every step change). | UI needs no more; keeps IPC quiet. |
 | 2026-12-20 | `wiremock` (dev-dependency only) for HTTP tests on 127.0.0.1. | Tests never touch the network; no runtime footprint. |
+| 2026-12-20 | CI workflow is manual-only (`workflow_dispatch`) for now. | Personal project; automatic runs on push/PR deferred until wanted. |
