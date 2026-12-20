@@ -1,5 +1,5 @@
 <script module lang="ts">
-  // One observer for every card image: images more than a couple of screens
+  // One observer for every card image: images more than about a screen
   // away are dropped, so a long scroll doesn't keep every decoded picture in
   // memory (NFR-03). They come back from the disk cache when scrolled near.
   const watchers = new Map<Element, (near: boolean) => void>();
@@ -10,7 +10,7 @@
       (entries) => {
         for (const e of entries) watchers.get(e.target)?.(e.isIntersecting);
       },
-      { rootMargin: "1500px 0px" },
+      { rootMargin: "600px 0px" },
     );
     watchers.set(el, onchange);
     observer.observe(el);
