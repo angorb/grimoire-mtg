@@ -3,6 +3,7 @@
 import {
   commands,
   type AppError,
+  type DeckRestriction_Deserialize as DeckRestriction,
   type FacetGroup,
   type QueryProblem,
   type ResultItem_Serialize as ResultItem,
@@ -45,6 +46,8 @@ class SearchState {
   sort = $state<SortKey>("relevance");
   descending = $state(false);
   view = $state<View>("grid");
+  /** Deck-aware filter (SRCH-09): only cards that fit the open deck. */
+  restrict = $state<DeckRestriction | null>(null);
 
   items = $state<ResultItem[]>([]);
   total = $state(0);
@@ -72,7 +75,7 @@ class SearchState {
       descending: this.descending,
       offset,
       limit: PAGE,
-      restrict: null,
+      restrict: this.restrict,
     };
   }
 

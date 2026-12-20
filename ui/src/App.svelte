@@ -5,16 +5,22 @@
   import About from "./screens/About.svelte";
   import Home from "./screens/Home.svelte";
   import Search from "./screens/Search.svelte";
+  import Decks from "./screens/Decks.svelte";
+  import DeckEditor from "./screens/DeckEditor.svelte";
+  import AskDialog from "./lib/AskDialog.svelte";
+  import { deck } from "./lib/deck.svelte";
   import Settings from "./screens/Settings.svelte";
   import ErrorBanner from "./lib/ErrorBanner.svelte";
   import FirstRun from "./screens/FirstRun.svelte";
   import { cardData } from "./lib/cardData.svelte";
   import type { AppError } from "./lib/bindings";
 
-  type Screen = "search" | "home" | "settings" | "about";
+  type Screen = "search" | "decks" | "home" | "settings" | "about";
 
   let screen = $state<Screen>("search");
   let info = $state<AppInfo | null>(null);
+  /** The deck open in the editor, when the Decks screen shows one. */
+  let deckId = $state<number | null>(null);
   let error = $state<AppError | null>(null);
 
   function applyTheme(theme: Theme) {
@@ -35,6 +41,7 @@
 
   const nav: { id: Screen; label: string }[] = [
     { id: "search", label: "Search" },
+    { id: "decks", label: "Decks" },
     { id: "home", label: "Card data" },
     { id: "settings", label: "Settings" },
     { id: "about", label: "About" },
@@ -46,7 +53,11 @@
     {#each nav as item (item.id)}
       <button
         aria-current={screen === item.id ? "page" : undefined}
-        onclick={() => (screen = item.id)}
+        onclick={() => {
+          // Clicking "Decks" again goes back to the library.
+          if (item.id === "decks" && screen === "decks") deckId = null;
+          screen = item.id;
+        }}
       >
         {item.label}
         {#if item.id === "home" && cardData.updateAvailable}
@@ -60,11 +71,25 @@
       <ErrorBanner {error} />
     {/if}
     {#if info}
-      {#if (screen === "home" || screen === "search") && cardData.status && !cardData.installed}
+      {#if (screen === "home" || screen === "search" || (screen === "decks" && deckId != null)) && cardData.status && !cardData.installed}
         <FirstRun />
       {:else if screen === "search"}
         {#if cardData.status}
           <Search />
+        {/if}
+      {:else if screen === "decks"}
+        {#if deckId != null}
+          {#key deckId}
+            <DeckEditor
+              id={deckId}
+              onback={() => {
+                deckId = null;
+                deck.close();
+              }}
+            />
+          {/key}
+        {:else}
+          <Decks onopen={(id) => (deckId = id)} />
         {/if}
       {:else if screen === "home"}
         {#if cardData.status}
@@ -78,6 +103,7 @@
     {/if}
   </main>
 </div>
+<AskDialog />
 
 <style>
   .shell {

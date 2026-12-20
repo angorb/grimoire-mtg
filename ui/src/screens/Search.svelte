@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount, tick } from "svelte";
-  import type { ResultItem_Serialize as ResultItem, SortKey } from "../lib/bindings";
+  import type { ResultItem_Serialize as ResultItem, SortKey, Zone } from "../lib/bindings";
   import CardImage from "../lib/CardImage.svelte";
   import ErrorBanner from "../lib/ErrorBanner.svelte";
   import FacetPanel from "../lib/FacetPanel.svelte";
@@ -8,6 +8,18 @@
   import { setIconUrl } from "../lib/images";
   import { formatCount } from "../lib/format";
   import { SAMPLE_QUERIES, SORT_LABELS, search } from "../lib/search.svelte";
+
+  /** Set when search is part of the deck editor (DECK-04). */
+  export type DeckMode = {
+    onadd: (card: ResultItem, zone: Zone, count: number) => void;
+    hasCommander: boolean;
+    fit: boolean;
+    onfit: (fit: boolean) => void;
+  };
+
+  let { deckMode = null }: { deckMode?: DeckMode | null } = $props();
+  let showFilters = $state(false);
+  const filtersVisible = $derived(!deckMode || showFilters);
 
   let input = $state<HTMLInputElement | null>(null);
   let mirror = $state<HTMLElement | null>(null);
@@ -101,6 +113,13 @@
       input?.focus();
       return;
     }
+    if (deckMode && e.key === "Enter") {
+      // Enter adds one copy; Shift+Enter adds to the sideboard (DECK-04).
+      e.preventDefault();
+      const card = search.items[i];
+      if (card) deckMode.onadd(card, e.shiftKey ? "side" : "main", 1);
+      return;
+    }
     const step = moves[e.key];
     if (step === undefined || step === 0) return;
     e.preventDefault();
@@ -113,6 +132,25 @@
       await tick();
     }
     focusResult(i + step);
+  }
+
+  /** Drag a result onto the deck (DECK-04). */
+  function onDragStart(e: DragEvent, card: ResultItem) {
+    if (!deckMode || !e.dataTransfer) return;
+    e.dataTransfer.effectAllowed = "copy";
+    e.dataTransfer.setData(
+      "application/x-grimoire-card",
+      JSON.stringify({
+        oracle_id: card.oracle_id,
+        name: card.name,
+        printing_id: search.mode === "prints" ? card.printing_id : null,
+      }),
+    );
+    e.dataTransfer.setData("text/plain", card.name);
+  }
+
+  function addSelected(zone: Zone) {
+    if (selected && deckMode) deckMode.onadd(selected, zone, 1);
   }
 
   function priceText(p: number | null) {
@@ -163,13 +201,20 @@
     <ErrorBanner error={search.error} />
   {/if}
 
-  <div class="body">
-    <aside aria-label="Filters">
-      <FacetPanel groups={search.facets} ontoggle={(t) => void search.toggle(t)} />
-    </aside>
+  <div class={["body", { "no-filters": !filtersVisible }]}>
+    {#if filtersVisible}
+      <aside aria-label="Filters">
+        <FacetPanel groups={search.facets} ontoggle={(t) => void search.toggle(t)} />
+      </aside>
+    {/if}
 
     <section class="results-area" aria-label="Results">
       <div class="toolbar">
+        {#if deckMode}
+          <button aria-pressed={showFilters} onclick={() => (showFilters = !showFilters)}>
+            Filters
+          </button>
+        {/if}
         <span class="summary" aria-live="polite">
           {#if search.problems.length === 0}{summary}{/if}
           {#if search.elapsedMs != null}<span class="ms">
@@ -205,6 +250,16 @@
           />
           Every printing
         </label>
+        {#if deckMode}
+          <label class="check" title="Only cards legal in this deck's format and color identity">
+            <input
+              type="checkbox"
+              checked={deckMode.fit}
+              onchange={(e) => deckMode.onfit(e.currentTarget.checked)}
+            />
+            Fits this deck
+          </label>
+        {/if}
         <div class="segmented" role="group" aria-label="View">
           <button aria-pressed={search.view === "grid"} onclick={() => (search.view = "grid")}>
             Grid
@@ -217,7 +272,11 @@
 
       {#if !search.query.trim()}
         <div class="samples">
-          <p>Type card names or words, or try the search syntax:</p>
+          <p>
+            Type card names or words, or try the search syntax{deckMode
+              ? ". Press Enter on a result to add it, Shift+Enter for the sideboard, or drag it onto the deck"
+              : ""}:
+          </p>
           <ul>
             {#each SAMPLE_QUERIES as s (s.query)}
               <li>
@@ -247,6 +306,8 @@
             <button
               class="tile"
               data-result
+              draggable={deckMode ? "true" : undefined}
+              ondragstart={(e) => onDragStart(e, card)}
               aria-label="{card.name}, {card.type_line}"
               onclick={() => open(card)}
               onkeydown={(e) => onResultKeydown(e, i)}
@@ -264,6 +325,8 @@
             <button
               class="row"
               data-result
+              draggable={deckMode ? "true" : undefined}
+              ondragstart={(e) => onDragStart(e, card)}
               onclick={() => open(card)}
               onkeydown={(e) => onResultKeydown(e, i)}
             >
@@ -291,6 +354,16 @@
           ×
         </button>
         <CardImage card={selected} size="large" {face} />
+        {#if deckMode}
+          <div class="add-buttons" role="group" aria-label="Add to deck">
+            <button class="primary" onclick={() => addSelected("main")}>Add to deck</button>
+            {#if deckMode.hasCommander}
+              <button onclick={() => addSelected("commander")}>As commander</button>
+            {/if}
+            <button onclick={() => addSelected("side")}>Sideboard</button>
+            <button onclick={() => addSelected("maybe")}>Maybe</button>
+          </div>
+        {/if}
         {#if selected.image_faces > 1}
           <button onclick={() => (face = (face + 1) % selected!.image_faces)}>Flip</button>
         {/if}
@@ -377,6 +450,14 @@
     grid-template-columns: 14rem 1fr auto;
     gap: 1.25rem;
     align-items: start;
+  }
+  .body.no-filters {
+    grid-template-columns: 1fr auto;
+  }
+  .add-buttons {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.35rem;
   }
   aside[aria-label="Filters"] {
     position: sticky;

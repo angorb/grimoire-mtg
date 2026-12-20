@@ -1,6 +1,5 @@
 <script lang="ts">
-  import type { ResultItem_Serialize as ResultItem } from "./bindings";
-  import { cardImageUrl, type ImageSize } from "./images";
+  import { cardImageUrl, type CardLike, type ImageSize } from "./images";
   import ManaCost from "./ManaCost.svelte";
 
   // A card image with a text placeholder (name, cost, type, text) shown until
@@ -10,7 +9,7 @@
     card,
     size = "normal",
     face = 0,
-  }: { card: ResultItem; size?: ImageSize; face?: number } = $props();
+  }: { card: CardLike; size?: ImageSize; face?: number } = $props();
 
   let loaded = $state(false);
   let failed = $state(false);

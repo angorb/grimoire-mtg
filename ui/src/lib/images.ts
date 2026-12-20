@@ -5,6 +5,19 @@ import { convertFileSrc } from "@tauri-apps/api/core";
 
 export type ImageSize = "small" | "normal" | "large" | "png" | "art_crop";
 
+/** What a card image (and its text placeholder) needs. */
+export type CardLike = {
+  printing_id: string;
+  name: string;
+  mana_cost: string | null;
+  type_line: string;
+  oracle_text: string | null;
+  power: string | null;
+  toughness: string | null;
+  loyalty: string | null;
+  image_faces: number;
+};
+
 function gimg(path: string): string {
   return convertFileSrc(path, "gimg");
 }

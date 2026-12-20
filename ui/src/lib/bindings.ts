@@ -46,6 +46,39 @@ export const commands = {
 	search: (request: SearchRequest_Deserialize, options?: InvokeOptions) => typedError<SearchResponse_Serialize, AppError>(__TAURI_INVOKE("search", { request }, options)),
 	/** Adds a facet's term to the query, or removes it if already there (SRCH-05). */
 	toggleFacet: (query: string, term: string, options?: InvokeOptions) => __TAURI_INVOKE<string>("toggle_facet", { query, term }, options),
+	/** The deck formats, in display order (DECK-02). */
+	deckFormats: (options?: InvokeOptions) => __TAURI_INVOKE<FormatInfo[]>("deck_formats", undefined, options),
+	/** Folders and decks, trashed decks included (DECK-01). */
+	listLibrary: (options?: InvokeOptions) => typedError<Library_Serialize, AppError>(__TAURI_INVOKE("list_library", undefined, options)),
+	createDeck: (name: string, format: DeckFormat, folderId: number | null, options?: InvokeOptions) => typedError<number, AppError>(__TAURI_INVOKE("create_deck", { name, format, folderId }, options)),
+	duplicateDeck: (id: number, options?: InvokeOptions) => typedError<number, AppError>(__TAURI_INVOKE("duplicate_deck", { id }, options)),
+	moveDeck: (id: number, folderId: number | null, options?: InvokeOptions) => typedError<null, AppError>(__TAURI_INVOKE("move_deck", { id, folderId }, options)),
+	trashDeck: (id: number, options?: InvokeOptions) => typedError<null, AppError>(__TAURI_INVOKE("trash_deck", { id }, options)),
+	restoreDeck: (id: number, options?: InvokeOptions) => typedError<null, AppError>(__TAURI_INVOKE("restore_deck", { id }, options)),
+	purgeDeck: (id: number, options?: InvokeOptions) => typedError<null, AppError>(__TAURI_INVOKE("purge_deck", { id }, options)),
+	/** Deletes every deck in the trash for good; returns how many. */
+	emptyTrash: (options?: InvokeOptions) => typedError<number, AppError>(__TAURI_INVOKE("empty_trash", undefined, options)),
+	createFolder: (name: string, parentId: number | null, options?: InvokeOptions) => typedError<number, AppError>(__TAURI_INVOKE("create_folder", { name, parentId }, options)),
+	renameFolder: (id: number, name: string, options?: InvokeOptions) => typedError<null, AppError>(__TAURI_INVOKE("rename_folder", { id, name }, options)),
+	moveFolder: (id: number, parentId: number | null, options?: InvokeOptions) => typedError<null, AppError>(__TAURI_INVOKE("move_folder", { id, parentId }, options)),
+	/** Deletes a folder; its decks and subfolders move up a level. */
+	deleteFolder: (id: number, options?: InvokeOptions) => typedError<null, AppError>(__TAURI_INVOKE("delete_folder", { id }, options)),
+	openDeck: (id: number, options?: InvokeOptions) => typedError<DeckView_Serialize, AppError>(__TAURI_INVOKE("open_deck", { id }, options)),
+	/** Applies one edit (undoable) and saves the deck (DECK-10). */
+	editDeck: (id: number, edit: DeckEdit_Deserialize, options?: InvokeOptions) => typedError<DeckView_Serialize, AppError>(__TAURI_INVOKE("edit_deck", { id, edit }, options)),
+	undoDeck: (id: number, options?: InvokeOptions) => typedError<DeckView_Serialize, AppError>(__TAURI_INVOKE("undo_deck", { id }, options)),
+	redoDeck: (id: number, options?: InvokeOptions) => typedError<DeckView_Serialize, AppError>(__TAURI_INVOKE("redo_deck", { id }, options)),
+	/**
+	 * Adds the card a typed line names, like "3 Lightning Bolt" (DECK-04). A zone
+	 * in the line itself (`SB:`, `*CMDR*`) wins over `zone`.
+	 */
+	quickAdd: (id: number, line: string, zone: TargetZone, options?: InvokeOptions) => typedError<DeckView_Serialize, AppError>(__TAURI_INVOKE("quick_add", { id, line, zone }, options)),
+	/** Saves the deck view preferences (grouping, sorting, layout). */
+	setDeckView: (id: number, view: string, options?: InvokeOptions) => typedError<null, AppError>(__TAURI_INVOKE("set_deck_view", { id, view }, options)),
+	/** Every English printing of a card, newest first (printing picker, DECK-05). */
+	cardPrintings: (oracleId: string, options?: InvokeOptions) => typedError<PrintingView_Serialize[], AppError>(__TAURI_INVOKE("card_printings", { oracleId }, options)),
+	/** Renders Markdown for a live preview (DECK-06). */
+	renderMarkdown: (text: string, options?: InvokeOptions) => __TAURI_INVOKE<string>("render_markdown", { text }, options),
 };
 
 /** Events */
@@ -114,6 +147,26 @@ export type AppPaths = {
 	cache_dir: string,
 	/**  Rotating log files (ARCH-06). */
 	log_dir: string,
+};
+
+/**  One of the five Magic colors. */
+export type Color = "W" | "U" | "B" | "R" | "G";
+
+/**  Colored pips the deck asks for vs. cards that make that color. */
+export type ColorNeed = {
+	color: Color,
+	pips: number,
+	/**  Lands that produce the color. */
+	land_sources: number,
+	/**  Nonland cards that produce the color (rocks, dorks, rituals). */
+	other_sources: number,
+};
+
+/**  Cards at one mana value (the last bucket is "7 or more"). */
+export type CurveBucket = {
+	mana_value: number,
+	creatures: number,
+	others: number,
 };
 
 /**  Progress and outcome of the data job. */
@@ -195,6 +248,82 @@ export type DataStatus_Serialize = {
 	job_running: boolean,
 };
 
+/**  One change to a deck. */
+export type DeckEdit = DeckEdit_Serialize | DeckEdit_Deserialize;
+
+/**  One change to a deck. */
+export type DeckEdit_Deserialize = 
+/**  Adds copies, creating the entry at the end of the deck if needed. */
+{ kind: "add"; zone: Zone; oracle_id: string; name: string; count: number; 
+/**  Used only when the entry is created. */
+printing_id?: string | null } | 
+/**  Removes copies; the entry goes when none are left. */
+{ kind: "remove"; zone: Zone; oracle_id: string; count: number } | 
+/**  Sets the count; zero removes the entry. */
+{ kind: "set_quantity"; zone: Zone; oracle_id: string; quantity: number } | 
+/**  Moves copies to another zone, merging with an entry already there. */
+{ kind: "move"; from: Zone; to: Zone; oracle_id: string; count: number } | { kind: "set_printing"; zone: Zone; oracle_id: string; printing_id?: string | null } | { kind: "set_note"; zone: Zone; oracle_id: string; note: string } | { kind: "set_tags"; zone: Zone; oracle_id: string; tags: string[] } | { kind: "rename"; name: string } | { kind: "set_format"; format: DeckFormat } | { kind: "set_description"; description: string } | 
+/**  Several edits undone and redone as one. */
+{ kind: "batch"; edits: DeckEdit_Deserialize[] } | 
+/**
+ *  Removes the entries with these keys, then puts these entries back at
+ *  their positions. The inverse of every entry edit.
+ */
+{ kind: "restore"; remove: EntryKey[]; insert: PlacedEntry_Deserialize[] };
+
+/**  One change to a deck. */
+export type DeckEdit_Serialize = 
+/**  Adds copies, creating the entry at the end of the deck if needed. */
+{ kind: "add"; zone: Zone; oracle_id: string; name: string; count: number; 
+/**  Used only when the entry is created. */
+printing_id: string | null } | 
+/**  Removes copies; the entry goes when none are left. */
+{ kind: "remove"; zone: Zone; oracle_id: string; count: number } | 
+/**  Sets the count; zero removes the entry. */
+{ kind: "set_quantity"; zone: Zone; oracle_id: string; quantity: number } | 
+/**  Moves copies to another zone, merging with an entry already there. */
+{ kind: "move"; from: Zone; to: Zone; oracle_id: string; count: number } | { kind: "set_printing"; zone: Zone; oracle_id: string; printing_id: string | null } | { kind: "set_note"; zone: Zone; oracle_id: string; note: string } | { kind: "set_tags"; zone: Zone; oracle_id: string; tags: string[] } | { kind: "rename"; name: string } | { kind: "set_format"; format: DeckFormat } | { kind: "set_description"; description: string } | 
+/**  Several edits undone and redone as one. */
+{ kind: "batch"; edits: DeckEdit_Serialize[] } | 
+/**
+ *  Removes the entries with these keys, then puts these entries back at
+ *  their positions. The inverse of every entry edit.
+ */
+{ kind: "restore"; remove: EntryKey[]; insert: PlacedEntry_Serialize[] };
+
+/**  The format a deck is built for. */
+export type DeckFormat = "commander" | 
+/**  Arena's 100-card Brawl (formerly Historic Brawl). */
+"brawl" | "standardbrawl" | "standard" | "pioneer" | "modern" | "legacy" | "vintage" | "pauper" | 
+/**  40-card sealed or draft decks. */
+"limited" | 
+/**  No rules. */
+"casual";
+
+export type DeckInfo = DeckInfo_Serialize | DeckInfo_Deserialize;
+
+export type DeckInfo_Deserialize = {
+	id: number,
+	folder_id?: number | null,
+	name: string,
+	format: DeckFormat,
+	cards: number,
+	commanders: string[],
+	updated_at: string,
+	trashed: boolean,
+};
+
+export type DeckInfo_Serialize = {
+	id: number,
+	folder_id: number | null,
+	name: string,
+	format: DeckFormat,
+	cards: number,
+	commanders: string[],
+	updated_at: string,
+	trashed: boolean,
+};
+
 /**
  *  Deck-aware restriction (SRCH-09): format legality and, for Commander-style
  *  formats, the commander's color identity.
@@ -219,6 +348,172 @@ export type DeckRestriction_Serialize = {
 	format: Format | null,
 	/**  Color letters, e.g. `"GU"`; empty for colorless. */
 	identity: string | null,
+};
+
+/**
+ *  Numbers for the stats panel. Counts are copies, over the main deck (and
+ *  the commanders in commander formats).
+ */
+export type DeckStats = {
+	cards: number,
+	lands: number,
+	/**  Average mana value of nonland cards. */
+	average_mana_value: number | null,
+	curve: CurveBucket[],
+	colors: ColorNeed[],
+	types: TypeCount[],
+	tags: TagCount[],
+	/**  Sum over every zone except the maybeboard. */
+	price_usd: number | null,
+	/**  Copies with no USD price. */
+	unpriced: number,
+};
+
+export type DeckView = DeckView_Serialize | DeckView_Deserialize;
+
+export type DeckView_Deserialize = {
+	id: number,
+	name: string,
+	format: DeckFormat,
+	description: string,
+	description_html: string,
+	entries: EntryView_Deserialize[],
+	problems: Problem[],
+	stats: DeckStats,
+	/**  Combined color identity of the commanders (letters), when there are any. */
+	identity?: string | null,
+	can_undo: boolean,
+	can_redo: boolean,
+	/**  Grouping/sorting/layout preferences (JSON owned by the UI). */
+	view: string,
+	/**  Date of the card data the prices come from (DECK-08, Q7). */
+	prices_as_of?: string | null,
+	/**  Tags used in any deck, most used first (DECK-05 suggestions). */
+	tag_suggestions: string[],
+};
+
+export type DeckView_Serialize = {
+	id: number,
+	name: string,
+	format: DeckFormat,
+	description: string,
+	description_html: string,
+	entries: EntryView_Serialize[],
+	problems: Problem[],
+	stats: DeckStats,
+	/**  Combined color identity of the commanders (letters), when there are any. */
+	identity: string | null,
+	can_undo: boolean,
+	can_redo: boolean,
+	/**  Grouping/sorting/layout preferences (JSON owned by the UI). */
+	view: string,
+	/**  Date of the card data the prices come from (DECK-08, Q7). */
+	prices_as_of: string | null,
+	/**  Tags used in any deck, most used first (DECK-05 suggestions). */
+	tag_suggestions: string[],
+};
+
+/**  One card in one zone (DECK-05, DECK-06). */
+export type Entry = Entry_Serialize | Entry_Deserialize;
+
+/**  Identifies an entry: one card in one zone. */
+export type EntryKey = {
+	zone: Zone,
+	oracle_id: string,
+};
+
+export type EntryView = EntryView_Serialize | EntryView_Deserialize;
+
+export type EntryView_Deserialize = {
+	zone: Zone,
+	oracle_id: string,
+	name: string,
+	quantity: number,
+	note: string,
+	note_html: string,
+	tags: string[],
+	/**  The printing chosen by the user, if any. */
+	chosen_printing?: string | null,
+	/**  False when the card is missing from the current card data. */
+	known: boolean,
+	mana_cost?: string | null,
+	cmc: number | null,
+	type_line: string,
+	oracle_text: string,
+	primary_type: PrimaryType,
+	/**  Color letters, e.g. "UG"; empty for colorless. */
+	colors: string,
+	identity: string,
+	power?: string | null,
+	toughness?: string | null,
+	loyalty?: string | null,
+	layout: string,
+	/**  The printing shown (chosen, else the default one). */
+	printing?: PrintingView_Deserialize | null,
+	/**  Some problem names this card. */
+	flagged: boolean,
+};
+
+export type EntryView_Serialize = {
+	zone: Zone,
+	oracle_id: string,
+	name: string,
+	quantity: number,
+	note: string,
+	note_html: string,
+	tags: string[],
+	/**  The printing chosen by the user, if any. */
+	chosen_printing: string | null,
+	/**  False when the card is missing from the current card data. */
+	known: boolean,
+	mana_cost: string | null,
+	cmc: number | null,
+	type_line: string,
+	oracle_text: string,
+	primary_type: PrimaryType,
+	/**  Color letters, e.g. "UG"; empty for colorless. */
+	colors: string,
+	identity: string,
+	power: string | null,
+	toughness: string | null,
+	loyalty: string | null,
+	layout: string,
+	/**  The printing shown (chosen, else the default one). */
+	printing: PrintingView_Serialize | null,
+	/**  Some problem names this card. */
+	flagged: boolean,
+};
+
+/**  One card in one zone (DECK-05, DECK-06). */
+export type Entry_Deserialize = {
+	zone: Zone,
+	oracle_id: string,
+	/**
+	 *  The card's name when it was added, shown if the card is missing from
+	 *  the current card data.
+	 */
+	name: string,
+	/**  Scryfall id of the chosen printing; `None` uses the default printing. */
+	printing_id?: string | null,
+	quantity: number,
+	note: string,
+	tags: string[],
+};
+
+/**  One card in one zone (DECK-05, DECK-06). */
+export type Entry_Serialize = {
+	zone: Zone,
+	oracle_id: string,
+	/**
+	 *  The card's name when it was added, shown if the card is missing from
+	 *  the current card data.
+	 */
+	name: string,
+	/**  Scryfall id of the chosen printing; `None` uses the default printing. */
+	printing_id: string | null,
+	quantity: number,
+	note: string,
+	tags: string[],
 };
 
 /**
@@ -249,12 +544,34 @@ export type FacetValue = {
 /**  Folders the user can open from Settings. */
 export type Folder = "data" | "cache" | "logs";
 
+export type FolderInfo = FolderInfo_Serialize | FolderInfo_Deserialize;
+
+export type FolderInfo_Deserialize = {
+	id: number,
+	parent_id?: number | null,
+	name: string,
+};
+
+export type FolderInfo_Serialize = {
+	id: number,
+	parent_id: number | null,
+	name: string,
+};
+
 /**
  *  A play format with a Scryfall legality key.
  * 
  *  Commander and Brawl come first: they are Grimoire's priority formats (§13 Q3).
  */
 export type Format = "commander" | "brawl" | "standardbrawl" | "standard" | "pioneer" | "modern" | "legacy" | "vintage" | "pauper" | "paupercommander" | "oathbreaker" | "historic" | "timeless" | "alchemy" | "explorer" | "gladiator" | "penny" | "duel" | "oldschool" | "premodern" | "predh" | "future";
+
+export type FormatInfo = {
+	format: DeckFormat,
+	label: string,
+	has_commander: boolean,
+	/**  "100 cards", "60+ cards", "Any size". */
+	size: string,
+};
 
 /**  Novice guidance level (HELP-01). */
 export type GuidanceLevel = "off" | "light" | "detailed";
@@ -289,6 +606,72 @@ export type InstalledData_Serialize = {
 
 /**  What the data job is doing, for the progress UI. */
 export type JobStep = "fetching_index" | "downloading_cards" | "downloading_rulings" | "fetching_sets" | "loading_sets" | "loading_cards" | "loading_rulings" | "indexing" | "finishing";
+
+export type Library = Library_Serialize | Library_Deserialize;
+
+export type Library_Deserialize = {
+	folders: FolderInfo_Deserialize[],
+	decks: DeckInfo_Deserialize[],
+};
+
+export type Library_Serialize = {
+	folders: FolderInfo_Serialize[],
+	decks: DeckInfo_Serialize[],
+};
+
+/**  An entry as it was, at its position in the deck (for undo). */
+export type PlacedEntry = PlacedEntry_Serialize | PlacedEntry_Deserialize;
+
+/**  An entry as it was, at its position in the deck (for undo). */
+export type PlacedEntry_Deserialize = {
+	position: number,
+	entry: Entry_Deserialize,
+};
+
+/**  An entry as it was, at its position in the deck (for undo). */
+export type PlacedEntry_Serialize = {
+	position: number,
+	entry: Entry_Serialize,
+};
+
+/**  The one type a card is grouped under. */
+export type PrimaryType = "creature" | "planeswalker" | "battle" | "instant" | "sorcery" | "artifact" | "enchantment" | "land" | "other";
+
+export type PrintingView = PrintingView_Serialize | PrintingView_Deserialize;
+
+export type PrintingView_Deserialize = {
+	printing_id: string,
+	set_code: string,
+	set_name: string,
+	collector_number: string,
+	rarity: string,
+	released_at: string,
+	price_usd?: number | null,
+	image_faces: number,
+};
+
+export type PrintingView_Serialize = {
+	printing_id: string,
+	set_code: string,
+	set_name: string,
+	collector_number: string,
+	rarity: string,
+	released_at: string,
+	price_usd: number | null,
+	image_faces: number,
+};
+
+/**  One rule the deck breaks, with the cards concerned. */
+export type Problem = {
+	code: ProblemCode,
+	/**  One plain-language line. */
+	message: string,
+	/**  Oracle ids of the cards concerned (may be empty). */
+	cards: string[],
+};
+
+/**  What kind of problem a deck has. */
+export type ProblemCode = "unknown_card" | "too_few_cards" | "too_many_cards" | "sideboard_too_large" | "too_many_copies" | "banned" | "not_legal" | "no_commander" | "too_many_commanders" | "not_a_commander" | "invalid_pair" | "outside_identity" | "no_commander_zone" | "too_many_companions" | "not_a_companion";
 
 /**
  *  A query problem, with the range to underline in UTF-16 code units (what
@@ -432,8 +815,21 @@ export type Settings_Serialize = {
 /**  Sort orders (SRCH-06), plus EDHREC popularity. */
 export type SortKey = "relevance" | "name" | "mana_value" | "color" | "rarity" | "released" | "price" | "popularity";
 
+export type TagCount = {
+	tag: string,
+	count: number,
+};
+
+/**  Where quick-add puts a card when the line doesn't say. */
+export type TargetZone = "commander" | "companion" | "main" | "side" | "maybe";
+
 /**  Color theme (NFR-05). */
 export type Theme = "system" | "light" | "dark";
+
+export type TypeCount = {
+	kind: PrimaryType,
+	count: number,
+};
 
 /**  The result of the last update check, persisted in the user database. */
 export type UpdateCheck = UpdateCheck_Serialize | UpdateCheck_Deserialize;
@@ -494,6 +890,11 @@ export type UpdateStatus_Serialize =
 { kind: "not_installed" } | { kind: "up_to_date" } | { kind: "available"; updated_at: string; 
 /**  Download size in bytes, if Scryfall reports it. */
 download_size: number | null };
+
+/**  Where a card sits in a deck (DECK-03). */
+export type Zone = "commander" | "companion" | "main" | "side" | 
+/**  Ideas; never counted or validated. */
+"maybe";
 
 /* Tauri Specta runtime */
 async function typedError<T, E>(result: Promise<T>): Promise<{ status: "ok"; data: T } | { status: "error"; error: E }> {
