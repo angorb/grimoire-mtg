@@ -160,6 +160,20 @@ class OpenDeck {
     return this.#run(() => unwrap(commands.redoDeck(id)));
   }
 
+  /** Hides a hint for this deck for good (HELP-02, HELP-07). */
+  dismissHint(hintId: string) {
+    const id = this.id;
+    if (id == null) return Promise.resolve();
+    return this.#run(() => unwrap(commands.dismissHint(id, hintId)));
+  }
+
+  /** Rebuilds the view, e.g. after the guidance level changed. */
+  refresh() {
+    const id = this.id;
+    if (id == null) return Promise.resolve();
+    return this.#run(() => unwrap(commands.openDeck(id)));
+  }
+
   /** Adds copies of a card (from search or drag and drop). */
   add(
     card: { oracle_id: string; name: string; printing_id?: string | null },
