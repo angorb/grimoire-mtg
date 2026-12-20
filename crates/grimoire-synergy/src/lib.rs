@@ -1,9 +1,12 @@
 //! Mechanic tags, enabler → payoff relationships and synergy suggestions
 //! (SYN-01..04), plus the novice guidance built on them (HELP-02..04).
 
+pub mod glossary;
+pub mod hints;
 pub mod report;
 pub mod rules;
 pub mod tagger;
+pub mod themes;
 
 pub use rules::{
     BUNDLED_RULES, PairRule, RuleError, RuleSet, TRIBAL_PREFIX, TYPE_PREFIX, TagKind, TagRule,

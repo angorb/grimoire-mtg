@@ -1,0 +1,110 @@
+# Deck hints (HELP-02, HELP-03). Each hint compares one metric with a
+# threshold for the deck's format group, and tells the user in one line.
+#
+# Format groups and the deck size their numbers are written for. A format of
+# another size in the group scales the numbers (Standard Brawl is 60 cards,
+# so its thresholds are 0.6 × the Commander ones). Casual decks get no hints.
+#
+#   commander     Commander, Brawl, Standard Brawl   100 cards
+#   constructed   Standard … Pauper                   60 cards
+#   limited       Limited                             40 cards
+#
+# `ready` is how many cards a deck needs before any hint shows, so a deck in
+# its first minutes isn't told it has too few lands.
+#
+# metric: one of
+#   lands         land cards
+#   tag:<id>      cards with that synergy tag (ramp, card_draw, removal…)
+#   mv:<n>        nonland cards at mana value n
+#   average_mv    average mana value of nonland cards
+#   sources       for each color that makes up at least `min_share` of the
+#                 deck's colored pips: cards (lands and others) that make it
+#
+# A hint shows when the count is below `below` or above `above`. `typical`
+# goes in the text. Text placeholders: {format} {count} {typical}, and for
+# `sources` also {color} {pips}.
+
+[groups.commander]
+size = 100
+ready = 60
+
+[groups.constructed]
+size = 60
+ready = 40
+
+[groups.limited]
+size = 40
+ready = 30
+
+[[hint]]
+id = "lands_low"
+metric = "lands"
+below = { commander = 34, constructed = 21, limited = 16 }
+typical = { commander = 37, constructed = 24, limited = 17 }
+text = "{format} decks usually run about {typical} lands; you have {count}."
+detail = "Too few lands means missed land drops and stuck hands, especially with a higher curve."
+
+[[hint]]
+id = "lands_high"
+metric = "lands"
+above = { commander = 42, constructed = 27, limited = 19 }
+typical = { commander = 37, constructed = 24, limited = 17 }
+text = "{count} lands is a lot; {format} decks usually run about {typical}."
+detail = "Every extra land is a spell you don't draw. Ramp and card draw can stand in for some of them."
+
+[[hint]]
+id = "ramp"
+metric = "tag:ramp"
+below = { commander = 8 }
+typical = { commander = 10 }
+text = "{format} decks usually run about {typical} ramp cards; you have {count}."
+detail = "Ramp gets your commander and big spells out early, which matters in long multiplayer games."
+
+[[hint]]
+id = "card_draw"
+metric = "tag:card_draw"
+below = { commander = 8 }
+typical = { commander = 10 }
+text = "{format} decks usually run about {typical} card draw sources; you have {count}."
+detail = "Against three opponents you run out of cards fast; steady draw keeps your hand full."
+
+[[hint]]
+id = "removal"
+metric = "tag:removal"
+below = { commander = 6 }
+typical = { commander = 8 }
+text = "{format} decks usually run about {typical} removal spells; you have {count}."
+detail = "Targeted removal answers the one threat that would otherwise win the game."
+
+[[hint]]
+id = "board_wipe"
+metric = "tag:board_wipe"
+below = { commander = 2 }
+typical = { commander = 3 }
+text = "{format} decks usually run {typical} or so board wipes; you have {count}."
+detail = "A wipe resets the game when an opponent's board gets ahead of everyone's removal."
+
+[[hint]]
+id = "two_drops"
+metric = "mv:2"
+below = { commander = 8, constructed = 6, limited = 4 }
+typical = { commander = 10, constructed = 8, limited = 5 }
+text = "Only {count} cards at 2 mana; {format} decks usually want {typical} or more."
+detail = "Cheap plays let you use your mana on the early turns instead of waiting."
+
+[[hint]]
+id = "curve_high"
+metric = "average_mv"
+above = { commander = 3.8, constructed = 3.3, limited = 3.5 }
+typical = { commander = 3.2, constructed = 2.8, limited = 3.0 }
+text = "Your average mana value is {count}; {format} decks usually sit near {typical}."
+detail = "A high curve makes slow starts more likely. Trim a few expensive cards or add cheaper ones."
+
+[[hint]]
+id = "sources"
+metric = "sources"
+min_share = 0.2
+below = { commander = 12, constructed = 11, limited = 6 }
+typical = { commander = 15, constructed = 14, limited = 8 }
+text = "Your {color} cards ask for {pips} {color} pips, but only {count} cards make {color} mana."
+detail = "Aim for about {typical} sources of each main color so you can cast your spells on time."

@@ -750,3 +750,33 @@ fn cards_are_tagged_at_ingest() {
         Some(grimoire_synergy::fingerprint(grimoire_synergy::BUNDLED_RULES).as_str())
     );
 }
+
+#[test]
+fn cards_by_tag_respect_identity_and_format() {
+    use grimoire_core::Format;
+    let tmp = tempfile::tempdir().unwrap();
+    let store = CardStore::new(tmp.path()).unwrap();
+    ingest_fixture(&store);
+    let db = open(&store);
+    let ramp = ["ramp".to_owned()];
+    let names = |identity, format| -> Vec<String> {
+        db.tagged_cards(&ramp, identity, format)
+            .unwrap()
+            .into_iter()
+            .map(|c| c.name)
+            .collect()
+    };
+    let all = names(None, None);
+    assert!(all.contains(&"Sol Ring".to_owned()));
+    assert!(all.contains(&"Cultivate".to_owned()));
+    // Colorless only: Sol Ring stays, the green Cultivate goes.
+    let colorless = names(Some(ColorSet::COLORLESS), Some(Format::Commander));
+    assert!(colorless.contains(&"Sol Ring".to_owned()));
+    assert!(!colorless.contains(&"Cultivate".to_owned()));
+    let found = db.tagged_cards(&ramp, None, None).unwrap();
+    let sol = found.iter().find(|c| c.name == "Sol Ring").unwrap();
+    assert!(sol.tags.contains(&"artifact".to_owned()));
+    assert!(sol.edhrec_rank.is_some());
+    let by_card = db.tags_for([sol.oracle_id.as_str()]).unwrap();
+    assert_eq!(by_card[&sol.oracle_id], sol.tags);
+}

@@ -366,6 +366,32 @@ impl UserDb {
             .execute("DELETE FROM decks WHERE deleted_at IS NOT NULL", [])?)
     }
 
+    /// Hides a hint for a deck for good (HELP-02, HELP-07).
+    pub fn dismiss(&self, deck_id: i64, kind: &str, key: &str) -> Result<(), DbError> {
+        self.conn.execute(
+            "INSERT OR IGNORE INTO dismissed (deck_id, kind, key) VALUES (?1, ?2, ?3)",
+            params![deck_id, kind, key],
+        )?;
+        Ok(())
+    }
+
+    /// Keys dismissed for a deck, of one kind.
+    pub fn dismissed(&self, deck_id: i64, kind: &str) -> Result<Vec<String>, DbError> {
+        let mut stmt = self.conn.prepare_cached(
+            "SELECT key FROM dismissed WHERE deck_id = ?1 AND kind = ?2 ORDER BY key",
+        )?;
+        let rows = stmt.query_map(params![deck_id, kind], |r| r.get(0))?;
+        Ok(rows.collect::<Result<_, _>>()?)
+    }
+
+    /// Brings back everything dismissed of one kind, in every deck ("Reset
+    /// hints"). Returns how many were cleared.
+    pub fn reset_dismissed(&self, kind: &str) -> Result<usize, DbError> {
+        Ok(self
+            .conn
+            .execute("DELETE FROM dismissed WHERE kind = ?1", [kind])?)
+    }
+
     /// Tags used in decks outside the trash, most used first (DECK-05).
     pub fn used_tags(&self) -> Result<Vec<String>, DbError> {
         let mut stmt = self.conn.prepare(
@@ -554,5 +580,50 @@ mod tests {
         assert_eq!(db.get::<u32>("n").unwrap(), Some(7));
         assert!(tmp.path().join("user.sqlite.v1.bak").exists());
         db.create_deck("New", DeckFormat::Commander, None).unwrap();
+    }
+
+    #[test]
+    fn dismissals_are_per_deck_and_reset() {
+        let db = UserDb::open_in_memory().unwrap();
+        let a = db.create_deck("A", DeckFormat::Commander, None).unwrap();
+        let b = db.create_deck("B", DeckFormat::Commander, None).unwrap();
+        db.dismiss(a, "hint", "ramp").unwrap();
+        db.dismiss(a, "hint", "ramp").unwrap();
+        db.dismiss(a, "hint", "lands").unwrap();
+        db.dismiss(a, "suggestion", "x").unwrap();
+        assert_eq!(db.dismissed(a, "hint").unwrap(), ["lands", "ramp"]);
+        assert!(db.dismissed(b, "hint").unwrap().is_empty());
+        assert_eq!(db.reset_dismissed("hint").unwrap(), 2);
+        assert!(db.dismissed(a, "hint").unwrap().is_empty());
+        assert_eq!(db.dismissed(a, "suggestion").unwrap(), ["x"]);
+        // Purging a deck drops its dismissals.
+        db.trash_deck(a).unwrap();
+        db.purge_deck(a).unwrap();
+        let n: i64 = db
+            .conn
+            .query_row("SELECT COUNT(*) FROM dismissed", [], |r| r.get(0))
+            .unwrap();
+        assert_eq!(n, 0);
+    }
+
+    #[test]
+    fn migrating_from_v2_keeps_decks_and_backs_up() {
+        let tmp = tempfile::tempdir().unwrap();
+        let path = tmp.path().join("user.sqlite");
+        {
+            let mut conn = rusqlite::Connection::open(&path).unwrap();
+            crate::migrate::run(&mut conn, None, &crate::user::MIGRATIONS[..2]).unwrap();
+            conn.execute_batch(
+                "INSERT INTO decks (uuid, name, format, created_at, updated_at)
+                 VALUES ('u1', 'Old deck', 'commander', '2026-01-01', '2026-01-01');",
+            )
+            .unwrap();
+        }
+        let db = UserDb::open(&path).unwrap();
+        assert!(tmp.path().join("user.sqlite.v2.bak").exists());
+        let decks = db.deck_summaries().unwrap();
+        assert_eq!(decks.len(), 1);
+        assert_eq!(decks[0].name, "Old deck");
+        db.dismiss(decks[0].id, "hint", "ramp").unwrap();
     }
 }

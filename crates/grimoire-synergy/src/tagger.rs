@@ -84,7 +84,7 @@ const SAME_PLURAL: &[&str] = &[
     "Leviathan",
 ];
 
-fn plural(t: &str) -> String {
+pub(crate) fn plural(t: &str) -> String {
     if let Some((_, p)) = IRREGULAR_PLURALS.iter().find(|(s, _)| *s == t) {
         return (*p).to_owned();
     }

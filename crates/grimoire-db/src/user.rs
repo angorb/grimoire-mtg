@@ -11,7 +11,7 @@ use serde::de::DeserializeOwned;
 use crate::{DbError, migrate};
 
 /// Ordered user-database migrations. Append only; never edit a shipped entry.
-const MIGRATIONS: &[&str] = &[
+pub(crate) const MIGRATIONS: &[&str] = &[
     // v1: key/value store for settings and small app state.
     "CREATE TABLE kv (
         key   TEXT PRIMARY KEY NOT NULL,
@@ -58,6 +58,14 @@ const MIGRATIONS: &[&str] = &[
     ) STRICT, WITHOUT ROWID;
     CREATE INDEX decks_folder ON decks (folder_id);
     CREATE INDEX entries_oracle ON deck_entries (oracle_id);",
+    // v3: dismissed guidance per deck (M5, HELP-02, HELP-07). `kind` is
+    // `hint` for now; "not interested" suggestions (SYN-07) can reuse it.
+    "CREATE TABLE dismissed (
+        deck_id INTEGER NOT NULL REFERENCES decks (id) ON DELETE CASCADE,
+        kind    TEXT NOT NULL,
+        key     TEXT NOT NULL,
+        PRIMARY KEY (deck_id, kind, key)
+    ) STRICT, WITHOUT ROWID;",
 ];
 
 const SETTINGS_KEY: &str = "settings";

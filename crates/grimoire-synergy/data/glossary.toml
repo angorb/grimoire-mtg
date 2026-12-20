@@ -1,0 +1,479 @@
+# Keyword glossary (HELP-04). One plain sentence per term, written for
+# Grimoire. These are summaries, not rules text; the Comprehensive Rules
+# are the authority.
+#
+# `term` is matched in Oracle text as a whole word, ignoring case. `also`
+# lists other forms that mean the same thing ("scries", "milled").
+
+# ---------- evergreen keywords ----------
+
+[[term]]
+term = "Deathtouch"
+text = "Any amount of damage this deals to a creature is enough to destroy it."
+
+[[term]]
+term = "Defender"
+text = "This creature can't attack."
+
+[[term]]
+term = "Double strike"
+text = "This creature deals combat damage twice: once before creatures without first strike, then again with them."
+
+[[term]]
+term = "Enchant"
+text = "Says what this Aura can be attached to; it goes to the graveyard if that thing is gone."
+
+[[term]]
+term = "Equip"
+text = "Pay the cost to attach this Equipment to a creature you control, any time you could cast a sorcery."
+
+[[term]]
+term = "First strike"
+text = "This creature deals its combat damage before creatures without first strike."
+
+[[term]]
+term = "Flash"
+text = "You can cast this any time you could cast an instant, even on an opponent's turn."
+
+[[term]]
+term = "Flying"
+text = "This creature can only be blocked by creatures with flying or reach."
+
+[[term]]
+term = "Haste"
+text = "This creature can attack and use tap abilities the turn it comes under your control."
+
+[[term]]
+term = "Hexproof"
+text = "This can't be the target of spells or abilities your opponents control."
+
+[[term]]
+term = "Indestructible"
+text = "Damage and \"destroy\" effects don't put this into the graveyard."
+
+[[term]]
+term = "Lifelink"
+text = "Damage this deals also makes you gain that much life."
+
+[[term]]
+term = "Menace"
+text = "This creature can't be blocked except by two or more creatures."
+
+[[term]]
+term = "Protection"
+text = "Can't be blocked, targeted, enchanted or damaged by anything with the named quality."
+
+[[term]]
+term = "Reach"
+text = "This creature can block creatures with flying."
+
+[[term]]
+term = "Trample"
+text = "Combat damage beyond what's needed to destroy its blockers goes on to the player or planeswalker it's attacking."
+
+[[term]]
+term = "Vigilance"
+text = "Attacking doesn't cause this creature to tap."
+
+[[term]]
+term = "Ward"
+text = "When this becomes the target of an opponent's spell or ability, that spell or ability is countered unless they pay the ward cost."
+
+# ---------- keyword actions ----------
+
+[[term]]
+term = "Scry"
+also = ["scries", "scried"]
+text = "Look at that many cards from the top of your library and put any of them on the bottom, the rest back on top in any order."
+
+[[term]]
+term = "Surveil"
+also = ["surveils"]
+text = "Look at that many cards from the top of your library and put any of them into your graveyard, the rest back on top in any order."
+
+[[term]]
+term = "Mill"
+also = ["mills", "milled"]
+text = "Put that many cards from the top of a library into its owner's graveyard."
+
+[[term]]
+term = "Proliferate"
+text = "Choose any number of permanents and players that have counters, then give each one more of a kind of counter it already has."
+
+[[term]]
+term = "Fight"
+also = ["fights"]
+text = "Each of the two creatures deals damage equal to its power to the other."
+
+[[term]]
+term = "Exile"
+also = ["exiled", "exiles"]
+text = "Remove a card from the game to the exile zone, usually for good."
+
+[[term]]
+term = "Sacrifice"
+also = ["sacrifices", "sacrificed"]
+text = "Put a permanent you control into its owner's graveyard; it can't be stopped by indestructible or regeneration."
+
+[[term]]
+term = "Investigate"
+also = ["investigates"]
+text = "Create a Clue token: an artifact you can pay {2} and sacrifice to draw a card."
+
+[[term]]
+term = "Explore"
+also = ["explores"]
+text = "Reveal your top card: a land goes to your hand; otherwise the creature gets a +1/+1 counter and you may mill that card."
+
+[[term]]
+term = "Amass"
+also = ["amasses"]
+text = "Put +1/+1 counters on an Army you control, creating a 0/0 Army token first if you have none."
+
+[[term]]
+term = "Connive"
+also = ["connives"]
+text = "Draw a card, then discard one; if the discard wasn't a land, put a +1/+1 counter on this creature."
+
+[[term]]
+term = "Goad"
+also = ["goaded", "goads"]
+text = "Until your next turn, the goaded creature attacks each combat if it can, and attacks a player other than you if it can."
+
+[[term]]
+term = "Manifest"
+also = ["manifests"]
+text = "Put a card onto the battlefield face down as a 2/2 creature; if it's a creature card you can turn it face up for its mana cost."
+
+[[term]]
+term = "Populate"
+also = ["populates"]
+text = "Create a copy of a creature token you control."
+
+[[term]]
+term = "Regenerate"
+also = ["regenerates", "regeneration"]
+text = "The next time this would be destroyed this turn, it's tapped and removed from combat instead."
+
+[[term]]
+term = "Transform"
+also = ["transforms", "transformed"]
+text = "Turn a double-faced card over to its other face."
+
+[[term]]
+term = "Venture into the dungeon"
+also = ["ventures into the dungeon"]
+text = "Move your marker to the next room of a dungeon (starting one if needed) and get that room's effect."
+
+[[term]]
+term = "Discover"
+also = ["discovers"]
+text = "Exile cards from the top of your library until a nonland card with that mana value or less; cast it free or put it into your hand."
+
+[[term]]
+term = "Incubate"
+also = ["incubates"]
+text = "Create an Incubator artifact with that many +1/+1 counters; pay {2} to turn it into a Phyrexian artifact creature."
+
+[[term]]
+term = "Learn"
+text = "You may put a Lesson card from outside the game into your hand, or discard a card to draw a card."
+
+# ---------- common keyword abilities ----------
+
+[[term]]
+term = "Flashback"
+text = "You can cast this from your graveyard for its flashback cost; then it's exiled."
+
+[[term]]
+term = "Cycling"
+also = ["cycle", "cycled"]
+text = "Pay the cycling cost and discard this card to draw a card."
+
+[[term]]
+term = "Kicker"
+also = ["kicked"]
+text = "You may pay an extra cost as you cast this spell for a bigger effect."
+
+[[term]]
+term = "Convoke"
+text = "Each creature you tap while casting this pays for {1} or one mana of that creature's color."
+
+[[term]]
+term = "Delve"
+text = "Each card you exile from your graveyard while casting this pays for {1}."
+
+[[term]]
+term = "Cascade"
+text = "When you cast this, exile cards from your library until a nonland card with lower mana value, which you may cast for free."
+
+[[term]]
+term = "Storm"
+text = "When you cast this, copy it once for each spell cast before it this turn."
+
+[[term]]
+term = "Affinity"
+text = "This costs {1} less to cast for each of the named things you control."
+
+[[term]]
+term = "Annihilator"
+text = "Whenever this attacks, the defending player sacrifices that many permanents."
+
+[[term]]
+term = "Infect"
+text = "Deals damage to creatures as -1/-1 counters and to players as poison counters."
+
+[[term]]
+term = "Toxic"
+text = "Combat damage this deals to a player also gives them that many poison counters."
+
+[[term]]
+term = "Poison counter"
+also = ["poison counters"]
+text = "A player with ten or more poison counters loses the game."
+
+[[term]]
+term = "Persist"
+text = "When this dies without a -1/-1 counter on it, it returns to the battlefield with a -1/-1 counter."
+
+[[term]]
+term = "Undying"
+text = "When this dies without a +1/+1 counter on it, it returns to the battlefield with a +1/+1 counter."
+
+[[term]]
+term = "Evoke"
+text = "You may cast this creature for its evoke cost; if you do, it's sacrificed as soon as it enters."
+
+[[term]]
+term = "Morph"
+text = "You may cast this face down as a 2/2 for {3}, and turn it face up any time for its morph cost."
+
+[[term]]
+term = "Disguise"
+text = "You may cast this face down as a 2/2 with ward {2} for {3}, and turn it face up any time for its disguise cost."
+
+[[term]]
+term = "Ninjutsu"
+text = "Return an unblocked attacker you control to its owner's hand to put this onto the battlefield tapped and attacking."
+
+[[term]]
+term = "Landfall"
+text = "An ability that triggers whenever a land enters under your control."
+
+[[term]]
+term = "Prowess"
+text = "Whenever you cast a noncreature spell, this creature gets +1/+1 until end of turn."
+
+[[term]]
+term = "Embalm"
+text = "Exile this from your graveyard and pay the cost to create a token copy of it that's a white Zombie."
+
+[[term]]
+term = "Eternalize"
+text = "Exile this from your graveyard and pay the cost to create a 4/4 black Zombie token copy of it."
+
+[[term]]
+term = "Unearth"
+text = "Return this from your graveyard with haste; it's exiled at the next end step or if it would leave the battlefield."
+
+[[term]]
+term = "Escape"
+text = "You can cast this from your graveyard by paying its escape cost and exiling the other cards listed."
+
+[[term]]
+term = "Mutate"
+text = "Cast this onto a non-Human creature you own to merge them; the merged creature has every ability of both."
+
+[[term]]
+term = "Companion"
+text = "If your deck meets this card's condition, it can start the game outside your deck; pay {3} once to put it into your hand."
+
+[[term]]
+term = "Adventure"
+text = "You can cast the Adventure half first; the card goes to exile and you can cast the creature from there later."
+
+[[term]]
+term = "Foretell"
+text = "Pay {2} on your turn to exile this face down; later you can cast it for its cheaper foretell cost."
+
+[[term]]
+term = "Boast"
+text = "An ability you can activate only once a turn, and only if this creature attacked this turn."
+
+[[term]]
+term = "Blitz"
+text = "Cast this for its blitz cost to give it haste and \"when this dies, draw a card\"; it's sacrificed at end of turn."
+
+[[term]]
+term = "Casualty"
+text = "As you cast this, you may sacrifice a creature with at least that much power to copy the spell."
+
+[[term]]
+term = "Training"
+text = "Whenever this attacks with a creature that has greater power, put a +1/+1 counter on this."
+
+[[term]]
+term = "Backup"
+text = "When this enters, put that many +1/+1 counters on target creature; if it's another creature, it also gains this creature's other abilities this turn."
+
+[[term]]
+term = "Bargain"
+text = "As you cast this, you may sacrifice an artifact, enchantment or token for an extra effect."
+
+[[term]]
+term = "Offspring"
+text = "Pay the extra cost as you cast this to also create a 1/1 token copy of it when it enters."
+
+[[term]]
+term = "Spree"
+text = "Choose one or more modes, paying each chosen mode's extra cost."
+
+[[term]]
+term = "Extort"
+text = "Whenever you cast a spell, you may pay {W/B} to drain each opponent for 1 life."
+
+[[term]]
+term = "Exalted"
+text = "Whenever a creature you control attacks alone, it gets +1/+1 until end of turn for each instance of exalted."
+
+[[term]]
+term = "Hideaway"
+text = "When this enters, exile one of the top few cards of your library face down; a later condition lets you play it for free."
+
+[[term]]
+term = "Changeling"
+text = "This card is every creature type, everywhere."
+
+[[term]]
+term = "Devotion"
+text = "The number of mana symbols of a color among the mana costs of permanents you control."
+
+[[term]]
+term = "Metalcraft"
+text = "An ability that works only while you control three or more artifacts."
+
+[[term]]
+term = "Delirium"
+text = "An ability that works only while your graveyard has four or more card types among its cards."
+
+[[term]]
+term = "Threshold"
+text = "An ability that works only while your graveyard has seven or more cards."
+
+[[term]]
+term = "Channel"
+text = "An ability you activate by discarding this card from your hand."
+
+[[term]]
+term = "Magecraft"
+text = "An ability that triggers whenever you cast or copy an instant or sorcery spell."
+
+[[term]]
+term = "Celebration"
+text = "An ability that works only if two or more nonland permanents entered under your control this turn."
+
+[[term]]
+term = "Eminence"
+text = "An ability that works while this commander is in the command zone as well as on the battlefield."
+
+# ---------- tokens ----------
+
+[[term]]
+term = "Treasure"
+also = ["treasures"]
+text = "An artifact token you can tap and sacrifice to add one mana of any color."
+
+[[term]]
+term = "Clue"
+also = ["clues"]
+text = "An artifact token you can pay {2} and sacrifice to draw a card."
+
+[[term]]
+term = "Food"
+text = "An artifact token you can pay {2}, tap and sacrifice to gain 3 life."
+
+[[term]]
+term = "Blood token"
+also = ["blood tokens"]
+text = "An artifact token you can pay {1}, tap, discard a card and sacrifice to draw a card."
+
+[[term]]
+term = "Map"
+text = "An artifact token you can pay {1}, tap and sacrifice to make a creature explore."
+
+# ---------- game terms ----------
+
+[[term]]
+term = "Mana value"
+text = "The total amount of mana in a card's mana cost, counting each colored symbol as one."
+
+[[term]]
+term = "Enters"
+also = ["enters the battlefield", "ETB"]
+text = "Comes onto the battlefield; \"when this enters\" abilities trigger then."
+
+[[term]]
+term = "Dies"
+also = ["died"]
+text = "Is put into a graveyard from the battlefield."
+
+[[term]]
+term = "Token"
+also = ["tokens"]
+text = "A permanent created by an effect rather than a card; it stops existing when it leaves the battlefield."
+
+[[term]]
+term = "Counter target spell"
+also = ["counter target"]
+text = "Cancel a spell on the stack; it goes to its owner's graveyard without doing anything."
+
+[[term]]
+term = "Copy"
+text = "Something with all the copiable values of the original: name, cost, types, text, power and toughness."
+
+[[term]]
+term = "Legendary"
+text = "You can control only one permanent with the same name that's legendary; if you get another, you keep one."
+
+[[term]]
+term = "Kindred"
+also = ["tribal"]
+text = "A card type that lets a noncreature card have creature types, so it counts as, say, an Elf."
+
+[[term]]
+term = "Monarch"
+text = "The monarch draws an extra card at their end step; dealing them combat damage takes the title."
+
+[[term]]
+term = "Initiative"
+text = "Whoever has the initiative ventures into the Undercity; dealing them combat damage takes it."
+
+# ---------- Commander ----------
+
+[[term]]
+term = "Commander"
+text = "The legendary creature (or other allowed card) your Commander deck is built around; it starts in the command zone."
+
+[[term]]
+term = "Command zone"
+text = "A zone outside the battlefield where commanders start and can return when they would leave play."
+
+[[term]]
+term = "Commander tax"
+text = "Each time you cast your commander from the command zone, it costs {2} more than the time before."
+
+[[term]]
+term = "Color identity"
+text = "Every color in a card's mana cost and rules text; a Commander deck may only hold cards inside its commander's color identity."
+
+[[term]]
+term = "Partner"
+text = "Two commanders with partner can lead one deck together."
+
+[[term]]
+term = "Choose a Background"
+text = "This commander can share the command zone with a Background enchantment as a second commander."
+
+[[term]]
+term = "Commander damage"
+text = "A player dealt 21 or more combat damage by one commander over the game loses."
