@@ -3,10 +3,18 @@
 //!
 //! Only this crate talks to the network.
 
+pub mod bulk;
+pub mod client;
 pub mod images;
 pub mod ingest;
 pub mod model;
+pub mod pipeline;
 pub mod records;
+pub mod update;
+
+pub use bulk::{BulkIndex, BulkItem};
+pub use client::{ClientConfig, DownloadProgress, HostPolicy, NetError, ScryfallClient};
+pub use update::UpdateStatus;
 
 /// The `User-Agent` sent on every request (NET-01).
 pub fn user_agent() -> String {
