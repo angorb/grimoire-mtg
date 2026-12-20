@@ -5,6 +5,7 @@ mod data;
 mod decks;
 mod error;
 mod images;
+mod io;
 mod logging;
 mod search;
 mod state;
@@ -69,6 +70,15 @@ pub fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             decks::set_deck_view,
             decks::card_printings,
             decks::render_markdown,
+            io::list_formats,
+            io::csv_fields,
+            io::looks_like_list,
+            io::preview_import,
+            io::card_candidates,
+            io::finish_import,
+            io::export_deck,
+            io::save_export,
+            io::open_import_file,
         ])
         .events(collect_events![data::DataJobEvent, data::UpdateStatusEvent])
 }
@@ -119,6 +129,7 @@ pub fn run() -> anyhow::Result<()> {
 
     tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
+        .plugin(tauri_plugin_dialog::init())
         .manage(AppState {
             paths,
             user_db: Mutex::new(user_db),
@@ -133,6 +144,7 @@ pub fn run() -> anyhow::Result<()> {
         })
         .manage(data::DataJob::default())
         .manage(decks::OpenDecks::default())
+        .manage(io::Imports::default())
         .invoke_handler(builder.invoke_handler())
         .register_asynchronous_uri_scheme_protocol(images::SCHEME, |ctx, request, responder| {
             images::handle(

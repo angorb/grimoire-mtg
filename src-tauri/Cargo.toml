@@ -42,6 +42,7 @@ tauri-specta = { version = "=2.0.0-rc.30", features = ["derive", "typescript"] }
 specta-typescript = "=0.0.16"
 tracing-subscriber = { version = "0.3", features = ["env-filter", "fmt"] }
 tracing-appender = "0.2"
+tauri-plugin-dialog = "2"
 
 [lints]
 workspace = true

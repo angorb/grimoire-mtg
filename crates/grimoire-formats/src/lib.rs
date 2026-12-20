@@ -26,5 +26,5 @@ pub use names::{Candidate, NameIndex};
 pub use resolve::{
     FUZZY_ACCEPT, ImportLine, LineChoice, Match, MatchKind, QuickAddError, ResolveError,
     ResolvedLine, ResolvedList, Resolver, add_to_deck, build_deck, build_entries, quick_line,
-    resolve_line, resolve_list,
+    resolve_line, resolve_list, resolve_list_with,
 };

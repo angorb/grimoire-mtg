@@ -98,6 +98,20 @@ impl<'a> Resolver<'a> {
         }
     }
 
+    /// A resolver that reuses a name index loaded earlier for the same card data.
+    pub fn with_index(db: &'a CardDb, index: Option<NameIndex>) -> Self {
+        Resolver {
+            db,
+            index,
+            mtgo: HashMap::new(),
+        }
+    }
+
+    /// The name index, if it was loaded, to keep for the next resolver.
+    pub fn into_index(self) -> Option<NameIndex> {
+        self.index
+    }
+
     fn index(&mut self) -> Result<&NameIndex, DbError> {
         if self.index.is_none() {
             self.index = Some(NameIndex::new(self.db.card_names()?));
@@ -291,7 +305,15 @@ pub enum QuickAddError {
 /// Matches every line of a parsed list, places commanders and the sideboard
 /// for lists without headers, and picks a deck format if the list has none.
 pub fn resolve_list(db: &CardDb, list: ParsedList) -> Result<ResolvedList, DbError> {
-    let mut resolver = Resolver::new(db);
+    resolve_list_with(&mut Resolver::new(db), list)
+}
+
+/// [`resolve_list`] with a resolver the caller keeps (and its name index).
+pub fn resolve_list_with(
+    resolver: &mut Resolver<'_>,
+    list: ParsedList,
+) -> Result<ResolvedList, DbError> {
+    let db = resolver.db;
     let ids: Vec<i64> = list.lines.iter().filter_map(|l| l.mtgo_id).collect();
     resolver.mtgo = db.printings_by_mtgo_ids(&ids)?;
 

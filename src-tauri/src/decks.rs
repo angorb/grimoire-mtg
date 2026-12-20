@@ -179,11 +179,11 @@ impl From<TargetZone> for Zone {
 
 // ---------- helpers ----------
 
-fn id_out(id: i64) -> u32 {
+pub(crate) fn id_out(id: i64) -> u32 {
     u32::try_from(id).unwrap_or(u32::MAX)
 }
 
-fn db_error(message: &str, err: DbError) -> AppError {
+pub(crate) fn db_error(message: &str, err: DbError) -> AppError {
     match err {
         DbError::Invalid(text) => AppError::new(text.clone(), anyhow::anyhow!(text)),
         DbError::NotFound(what) => AppError::new(
@@ -194,11 +194,11 @@ fn db_error(message: &str, err: DbError) -> AppError {
     }
 }
 
-fn lock_err() -> AppError {
+pub(crate) fn lock_err() -> AppError {
     AppError::new("Decks are unavailable.", anyhow::anyhow!("lock poisoned"))
 }
 
-fn with_user_db<T>(
+pub(crate) fn with_user_db<T>(
     state: &AppState,
     message: &str,
     f: impl FnOnce(&UserDb) -> Result<T, DbError>,
@@ -359,7 +359,7 @@ fn entry_view(
 }
 
 /// Runs `f` on the open deck (loading it first), then saves and returns the view.
-fn with_deck(
+pub(crate) fn with_deck(
     state: &AppState,
     open: &OpenDecks,
     id: u32,
@@ -408,7 +408,7 @@ fn with_deck(
     .map_err(|e| AppError::new("The deck could not be shown.", e))
 }
 
-fn edit_error(err: grimoire_core::deck::EditError) -> AppError {
+pub(crate) fn edit_error(err: grimoire_core::deck::EditError) -> AppError {
     AppError::new(err.to_string(), err)
 }
 
@@ -681,7 +681,7 @@ pub fn quick_add(
             )
         })?;
         grimoire_formats::resolve_line(db, &parsed).map_err(|e| match e {
-            grimoire_formats::ResolveError::NotFound(_) => AppError::new(e.to_string(), e),
+            grimoire_formats::ResolveError::NotFound { .. } => AppError::new(e.to_string(), e),
             other => AppError::new("The card could not be looked up.", other),
         })?
     };

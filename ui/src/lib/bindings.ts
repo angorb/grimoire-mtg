@@ -79,6 +79,37 @@ export const commands = {
 	cardPrintings: (oracleId: string, options?: InvokeOptions) => typedError<PrintingView_Serialize[], AppError>(__TAURI_INVOKE("card_printings", { oracleId }, options)),
 	/** Renders Markdown for a live preview (DECK-06). */
 	renderMarkdown: (text: string, options?: InvokeOptions) => __TAURI_INVOKE<string>("render_markdown", { text }, options),
+	/** Formats Grimoire reads, and which it writes. */
+	listFormats: (options?: InvokeOptions) => __TAURI_INVOKE<ListFormatInfo[]>("list_formats", undefined, options),
+	/** What a CSV column can hold, for the column mapping on review (IO-06). */
+	csvFields: (options?: InvokeOptions) => __TAURI_INVOKE<CsvFieldInfo[]>("csv_fields", undefined, options),
+	/** Whether pasted text looks like a deck list (IO-09). */
+	looksLikeList: (text: string, options?: InvokeOptions) => __TAURI_INVOKE<boolean>("looks_like_list", { text }, options),
+	/**
+	 * Reads and matches a list for review; nothing is saved (IO-08). `format`
+	 * overrides detection; `csv_columns` overrides the guessed CSV columns.
+	 */
+	previewImport: (text: string, format: string | null, csvColumns: string[] | null, fileName: string | null, options?: InvokeOptions) => typedError<ImportPreview_Serialize, AppError>(__TAURI_INVOKE("preview_import", { text, format, csvColumns, fileName }, options)),
+	/** Cards a typed name might mean (the review screen's card picker). */
+	cardCandidates: (text: string, options?: InvokeOptions) => typedError<CandidateView[], AppError>(__TAURI_INVOKE("card_candidates", { text }, options)),
+	/**
+	 * Saves a reviewed import as a new deck or into an existing one. Matched
+	 * lines are kept and unmatched ones skipped unless `choices` say otherwise.
+	 * Returns the deck's id.
+	 */
+	finishImport: (token: number, choices: ImportChoice[], target: ImportTarget_Deserialize, options?: InvokeOptions) => typedError<number, AppError>(__TAURI_INVOKE("finish_import", { token, choices, target }, options)),
+	/** The deck written in a format, for the export preview and the clipboard. */
+	exportDeck: (id: number, format: string, options?: InvokeOptions) => typedError<string, AppError>(__TAURI_INVOKE("export_deck", { id, format }, options)),
+	/**
+	 * Asks where to save the deck, then writes it there. `None` when the user
+	 * cancels; otherwise the file's path.
+	 */
+	saveExport: (id: number, format: string, options?: InvokeOptions) => typedError<string | null, AppError>(__TAURI_INVOKE("save_export", { id, format }, options)),
+	/**
+	 * Asks for a deck list file and returns its text (IO-09). `None` when the
+	 * user cancels.
+	 */
+	openImportFile: (options?: InvokeOptions) => typedError<ImportFile | null, AppError>(__TAURI_INVOKE("open_import_file", undefined, options)),
 };
 
 /** Events */
@@ -149,6 +180,12 @@ export type AppPaths = {
 	log_dir: string,
 };
 
+export type CandidateView = {
+	oracle_id: string,
+	name: string,
+	score: number,
+};
+
 /**  One of the five Magic colors. */
 export type Color = "W" | "U" | "B" | "R" | "G";
 
@@ -160,6 +197,17 @@ export type ColorNeed = {
 	land_sources: number,
 	/**  Nonland cards that produce the color (rocks, dorks, rituals). */
 	other_sources: number,
+};
+
+export type CsvColumns = {
+	headers: string[],
+	/**  A `CsvFieldInfo` id per header. */
+	columns: string[],
+};
+
+export type CsvFieldInfo = {
+	id: string,
+	label: string,
 };
 
 /**  Cards at one mana value (the last bucket is "7 or more"). */
@@ -583,6 +631,101 @@ export type ImageCacheUsage = {
 	pinned_bytes: number | null,
 };
 
+export type ImportChoice = { kind: "skip"; index: number } | { kind: "card"; index: number; oracle_id: string; name: string };
+
+export type ImportFile = {
+	name: string,
+	text: string,
+};
+
+export type ImportLineView = ImportLineView_Serialize | ImportLineView_Deserialize;
+
+export type ImportLineView_Deserialize = {
+	/**  Position in the preview, used for choices. */
+	index: number,
+	line_no: number,
+	text: string,
+	count: number,
+	zone: Zone,
+	/**  The name as the list wrote it. */
+	typed: string,
+	found?: CandidateView | null,
+	how?: MatchHow | null,
+	printing_ignored: boolean,
+	needs_review: boolean,
+	candidates: CandidateView[],
+	tags: string[],
+	has_note: boolean,
+};
+
+export type ImportLineView_Serialize = {
+	/**  Position in the preview, used for choices. */
+	index: number,
+	line_no: number,
+	text: string,
+	count: number,
+	zone: Zone,
+	/**  The name as the list wrote it. */
+	typed: string,
+	found: CandidateView | null,
+	how: MatchHow | null,
+	printing_ignored: boolean,
+	needs_review: boolean,
+	candidates: CandidateView[],
+	tags: string[],
+	has_note: boolean,
+};
+
+export type ImportPreview = ImportPreview_Serialize | ImportPreview_Deserialize;
+
+export type ImportPreview_Deserialize = {
+	token: number,
+	format: string,
+	format_label: string,
+	/**  The deck name the list gives, or a suggestion. */
+	name: string,
+	deck_format: DeckFormat,
+	deck_format_guessed: boolean,
+	commanders_guessed: boolean,
+	sideboard_guessed: boolean,
+	lines: ImportLineView_Deserialize[],
+	issues: IssueView[],
+	csv?: CsvColumns | null,
+	/**  Cards (copies) that will be imported as things stand. */
+	cards: number,
+};
+
+export type ImportPreview_Serialize = {
+	token: number,
+	format: string,
+	format_label: string,
+	/**  The deck name the list gives, or a suggestion. */
+	name: string,
+	deck_format: DeckFormat,
+	deck_format_guessed: boolean,
+	commanders_guessed: boolean,
+	sideboard_guessed: boolean,
+	lines: ImportLineView_Serialize[],
+	issues: IssueView[],
+	csv: CsvColumns | null,
+	/**  Cards (copies) that will be imported as things stand. */
+	cards: number,
+};
+
+export type ImportTarget = ImportTarget_Serialize | ImportTarget_Deserialize;
+
+export type ImportTarget_Deserialize = 
+/**  A new deck. */
+{ kind: "new"; name: string; format: DeckFormat; folder_id?: number | null } | 
+/**  Added to an existing deck as one undo step. */
+{ kind: "into"; deck_id: number };
+
+export type ImportTarget_Serialize = 
+/**  A new deck. */
+{ kind: "new"; name: string; format: DeckFormat; folder_id: number | null } | 
+/**  Added to an existing deck as one undo step. */
+{ kind: "into"; deck_id: number };
+
 /**  Installed data, for the home screen and Settings (DATA-08). */
 export type InstalledData = InstalledData_Serialize | InstalledData_Deserialize;
 
@@ -604,6 +747,12 @@ export type InstalledData_Serialize = {
 	rulings: number,
 };
 
+export type IssueView = {
+	line_no: number,
+	text: string,
+	message: string,
+};
+
 /**  What the data job is doing, for the progress UI. */
 export type JobStep = "fetching_index" | "downloading_cards" | "downloading_rulings" | "fetching_sets" | "loading_sets" | "loading_cards" | "loading_rulings" | "indexing" | "finishing";
 
@@ -618,6 +767,15 @@ export type Library_Serialize = {
 	folders: FolderInfo_Serialize[],
 	decks: DeckInfo_Serialize[],
 };
+
+export type ListFormatInfo = {
+	id: string,
+	label: string,
+	can_write: boolean,
+	extension: string,
+};
+
+export type MatchHow = "exact" | "loose" | "by_id" | "fuzzy";
 
 /**  An entry as it was, at its position in the deck (for undo). */
 export type PlacedEntry = PlacedEntry_Serialize | PlacedEntry_Deserialize;
