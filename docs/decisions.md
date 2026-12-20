@@ -43,3 +43,8 @@ Small decisions not covered by `requirements.md` §13. One line each: date, deci
 | 2026-12-20 | Search results load in pages of 60 as the user scrolls (infinite scroll), not a virtualized grid. | Simple and fast enough with lazy images; virtualization can come later if very long scrolls get heavy. |
 | 2026-12-20 | Images are served to the webview through a `gimg://` URI scheme backed by the on-disk cache (FNV-1a-named files + SQLite LRU index with pins); misses download through the shared client's 6-slot pool. | IMG-01..04 and NET-03 in one place; the webview never contacts Scryfall directly. |
 | 2026-12-20 | The search index (in-memory) is built in the background right after the card DB opens (~0.6 s on full data); the first search waits for it if needed. | Keeps startup instant. |
+| 2026-12-20 | Deck entries are one per card per zone (Oracle ID) with one optional chosen printing; duplicate printings merge. | Simple model for editing and validation; M4 import keeps the first printing. |
+| 2026-12-20 | Deck rules, stats and edit/undo live in `grimoire-core::deck` (pure, no I/O); no new crate. | Matches §11 ("Deck, Zone, Format, Legality" in core). |
+| 2026-12-20 | Markdown (deck descriptions, notes) is rendered in Rust with `pulldown-cmark`; raw HTML is escaped and only http(s)/mailto links are kept. | Safe output without a sanitizer dependency. |
+| 2026-12-20 | Undo/redo history is kept in memory per deck for the session (cap 500); every edit is saved to SQLite immediately. | Autosave without a persisted history table. |
+| 2026-12-20 | Deck tags are manual in M3, suggested from tags already used; synergy-based default categories arrive with M5. | DECK-05 defaults depend on SYN tags. |
