@@ -5,6 +5,7 @@
 
 pub mod cancel;
 pub mod color;
+pub mod deck;
 pub mod format;
 pub mod paths;
 pub mod provenance;

@@ -129,9 +129,57 @@ pub fn is_extra(layout: &str, type_line: &str) -> bool {
     is_extra_layout(layout) || front == "Card" || front.split_whitespace().next() == Some("Token")
 }
 
+/// A card name reduced for loose matching: lowercase, accents, apostrophes and
+/// punctuation dropped, "æ" spelled "ae", whitespace collapsed.
+/// "Lim-Dûl's Vault" becomes "lim duls vault".
+pub fn normalize_name(name: &str) -> String {
+    let mut out = String::with_capacity(name.len());
+    let mut space = true;
+    for ch in name.chars().flat_map(char::to_lowercase) {
+        let mapped: &str = match ch {
+            'à' | 'á' | 'â' | 'ã' | 'ä' | 'å' | 'ā' => "a",
+            'è' | 'é' | 'ê' | 'ë' => "e",
+            'ì' | 'í' | 'î' | 'ï' => "i",
+            'ò' | 'ó' | 'ô' | 'õ' | 'ö' => "o",
+            'ù' | 'ú' | 'û' | 'ü' => "u",
+            'ñ' => "n",
+            'æ' => "ae",
+            _ => "",
+        };
+        if !mapped.is_empty() {
+            out.push_str(mapped);
+            space = false;
+        } else if ch.is_alphanumeric() {
+            out.push(ch);
+            space = false;
+        } else if ch == '\'' || ch == '\u{2019}' {
+            // "Urza's" and "Urzas" match.
+        } else if !space {
+            out.push(' ');
+            space = true;
+        }
+    }
+    if out.ends_with(' ') {
+        out.pop();
+    }
+    out
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn normalizes_names() {
+        assert_eq!(normalize_name("Lim-Dûl's Vault"), "lim duls vault");
+        assert_eq!(normalize_name("  Æther   Vial "), "aether vial");
+        assert_eq!(normalize_name("Fire // Ice"), "fire ice");
+        assert_eq!(
+            normalize_name("Urza\u{2019}s Saga"),
+            normalize_name("urzas saga")
+        );
+        assert_eq!(normalize_name("Nazgûl"), "nazgul");
+    }
 
     fn words(line: &str) -> Vec<(TypeKind, &str)> {
         parse_type_line(line)
