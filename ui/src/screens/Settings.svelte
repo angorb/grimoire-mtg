@@ -9,6 +9,8 @@
   } from "../lib/bindings";
   import { describeError, unwrap } from "../lib/api";
   import ErrorBanner from "../lib/ErrorBanner.svelte";
+  import { cardData } from "../lib/cardData.svelte";
+  import { formatBytes, formatCount, formatDate, formatDateTime } from "../lib/format";
 
   let { info, onchange }: { info: AppInfo; onchange?: (s: Settings) => void } = $props();
   let settings = $state<Settings | null>(null);
@@ -40,6 +42,19 @@
     }
   }
 
+  const installed = $derived(cardData.installed);
+  const provenance = $derived(installed?.provenance ?? null);
+  const lastCheck = $derived(cardData.status?.last_check ?? null);
+
+  const statusText = $derived.by(() => {
+    const st = lastCheck?.status;
+    if (!st) return "Not checked yet";
+    if (st.kind === "up_to_date") return "Up to date";
+    if (st.kind === "not_installed") return "No card data installed";
+    const size = st.download_size ? ` (${formatBytes(st.download_size)})` : "";
+    return `Update available from ${formatDate(st.updated_at)}${size}`;
+  });
+
   const folders: { id: Folder; label: string; path: string }[] = $derived([
     { id: "data", label: "Data", path: info.paths.data_dir },
     { id: "cache", label: "Cache", path: info.paths.cache_dir },
@@ -66,6 +81,64 @@
     </label>
   {/if}
 
+  <h2>Card data</h2>
+  {#if installed && provenance}
+    <dl>
+      <dt>Source</dt>
+      <dd>
+        Scryfall {provenance.bulk_type.replace("_", " ")}, updated {formatDateTime(
+          provenance.updated_at,
+        )}
+      </dd>
+      <dt>Downloaded</dt>
+      <dd>{formatDateTime(provenance.downloaded_at)}</dd>
+      <dt>Contents</dt>
+      <dd>
+        {formatCount(provenance.card_count)} cards, {formatCount(provenance.printing_count)} printings,
+        {formatCount(provenance.set_count)} sets, {formatCount(provenance.ruling_count)} rulings
+      </dd>
+    </dl>
+  {:else}
+    <p>No card data installed yet.</p>
+  {/if}
+
+  {#if settings}
+    <label>
+      When new card data is available
+      <select bind:value={settings.update_policy} onchange={save}>
+        <option value="notify">Let me know</option>
+        <option value="automatic">Download it automatically</option>
+        <option value="manual">Only when I check</option>
+      </select>
+    </label>
+    {#if settings.update_policy !== "manual"}
+      <label>
+        Check
+        <select bind:value={settings.update_frequency} onchange={save}>
+          <option value="weekly">Weekly</option>
+          <option value="daily">Daily</option>
+        </select>
+      </label>
+    {/if}
+  {/if}
+
+  <div class="check" role="status">
+    <span>
+      {statusText}{lastCheck ? ` · checked ${formatDateTime(lastCheck.checked_at)}` : ""}
+    </span>
+    <button onclick={() => cardData.checkNow()} disabled={cardData.checking || cardData.running}>
+      {cardData.checking ? "Checking…" : "Check now"}
+    </button>
+    {#if cardData.updateAvailable}
+      <button class="primary" onclick={() => cardData.start()} disabled={cardData.running}>
+        Update now
+      </button>
+    {/if}
+  </div>
+  {#if cardData.error}
+    <ErrorBanner error={cardData.error} ondismiss={() => (cardData.error = null)} />
+  {/if}
+
   <h2>Storage</h2>
   <dl>
     {#each folders as folder (folder.id)}
@@ -88,7 +161,14 @@
     font-size: 1.05rem;
     margin-top: 1.5rem;
   }
+  .check {
+    display: flex;
+    gap: 0.75rem;
+    align-items: center;
+    margin-top: 0.75rem;
+  }
   label {
+    margin-top: 0.5rem;
     display: flex;
     gap: 0.75rem;
     align-items: center;

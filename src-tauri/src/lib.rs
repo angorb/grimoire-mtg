@@ -1,6 +1,7 @@
 //! The Grimoire desktop app: Tauri glue over the grimoire-* crates (ARCH-01).
 
 mod commands;
+mod data;
 mod error;
 mod logging;
 mod state;
@@ -10,8 +11,10 @@ use std::time::Duration;
 
 use anyhow::Context;
 use grimoire_core::AppPaths;
-use grimoire_db::UserDb;
-use tauri_specta::{ErrorHandlingMode, collect_commands};
+use grimoire_db::{CardStore, UserDb};
+use grimoire_scryfall::{ClientConfig, ScryfallClient};
+use tauri::Manager;
+use tauri_specta::{ErrorHandlingMode, collect_commands, collect_events};
 
 pub use state::AppState;
 
@@ -32,7 +35,12 @@ pub fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             commands::open_folder,
             commands::open_link,
             commands::app_ready,
+            data::data_status,
+            data::start_data_job,
+            data::cancel_data_job,
+            data::check_for_updates,
         ])
+        .events(collect_events![data::DataJobEvent, data::UpdateStatusEvent])
 }
 
 /// Writes `ui/src/lib/bindings.ts`.
@@ -58,6 +66,9 @@ pub fn run() -> anyhow::Result<()> {
     );
 
     let user_db = UserDb::open(&paths.user_db()).context("opening the user database")?;
+    let store = CardStore::new(&paths.card_db_dir()).context("opening the card data folder")?;
+    let client =
+        ScryfallClient::new(ClientConfig::default()).context("creating the HTTP client")?;
     let smoke_test = std::env::var_os("GRIMOIRE_SMOKE_TEST").is_some();
     if smoke_test {
         std::thread::spawn(|| {
@@ -78,11 +89,17 @@ pub fn run() -> anyhow::Result<()> {
         .manage(AppState {
             paths,
             user_db: Mutex::new(user_db),
+            card_db: Mutex::new(None),
+            store,
+            client,
             smoke_test,
         })
+        .manage(data::DataJob::default())
         .invoke_handler(builder.invoke_handler())
         .setup(move |app| {
             builder.mount_events(app)?;
+            data::reopen_card_db(&app.state::<AppState>());
+            data::spawn_launch_check(app.handle().clone());
             Ok(())
         })
         .run(tauri::generate_context!())

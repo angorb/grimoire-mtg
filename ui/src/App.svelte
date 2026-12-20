@@ -6,6 +6,8 @@
   import Home from "./screens/Home.svelte";
   import Settings from "./screens/Settings.svelte";
   import ErrorBanner from "./lib/ErrorBanner.svelte";
+  import FirstRun from "./screens/FirstRun.svelte";
+  import { cardData } from "./lib/cardData.svelte";
   import type { AppError } from "./lib/bindings";
 
   type Screen = "home" | "settings" | "about";
@@ -23,6 +25,7 @@
     try {
       info = await commands.appInfo();
       applyTheme((await unwrap(commands.getSettings())).theme);
+      await cardData.init();
     } catch (e) {
       error = describeError(e);
     }
@@ -44,6 +47,9 @@
         onclick={() => (screen = item.id)}
       >
         {item.label}
+        {#if item.id === "home" && cardData.updateAvailable}
+          <span class="badge">Update</span>
+        {/if}
       </button>
     {/each}
   </nav>
@@ -53,7 +59,11 @@
     {/if}
     {#if info}
       {#if screen === "home"}
-        <Home />
+        {#if cardData.status && !cardData.installed}
+          <FirstRun />
+        {:else if cardData.status}
+          <Home />
+        {/if}
       {:else if screen === "settings"}
         <Settings {info} onchange={(s) => applyTheme(s.theme)} />
       {:else}
@@ -85,6 +95,18 @@
   nav button[aria-current="page"] {
     background: var(--accent);
     color: var(--accent-text);
+  }
+  .badge {
+    margin-left: 0.4rem;
+    padding: 0 0.4rem;
+    border-radius: 999px;
+    font-size: 0.75rem;
+    background: var(--accent);
+    color: var(--accent-text);
+  }
+  nav button[aria-current="page"] .badge {
+    background: var(--accent-text);
+    color: var(--accent);
   }
   main {
     padding: 1.5rem 2rem;

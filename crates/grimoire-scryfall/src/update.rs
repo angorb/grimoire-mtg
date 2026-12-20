@@ -41,6 +41,7 @@ pub enum UpdateStatus {
         #[cfg_attr(feature = "specta", specta(type = String))]
         updated_at: OffsetDateTime,
         /// Download size in bytes, if Scryfall reports it.
+        #[cfg_attr(feature = "specta", specta(type = Option<f64>))]
         download_size: Option<u64>,
     },
 }

@@ -23,12 +23,15 @@ tauri-build = { version = "2", features = [] }
 [dependencies]
 grimoire-core = { workspace = true, features = ["specta"] }
 grimoire-db.workspace = true
+grimoire-scryfall = { workspace = true, features = ["specta"] }
 
 anyhow.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 specta.workspace = true
 thiserror.workspace = true
+time.workspace = true
+tokio = { version = "1", features = ["sync", "time"] }
 tracing.workspace = true
 tauri = { version = "2", features = [] }
 tauri-plugin-opener = "2"

@@ -23,6 +23,24 @@ export const commands = {
 	 * app successfully, proving the binary launched and the UI loaded (M0 exit criteria).
 	 */
 	appReady: (options?: InvokeOptions) => __TAURI_INVOKE<void>("app_ready", undefined, options),
+	/** Installed data, last update check and whether a download is running. */
+	dataStatus: (options?: InvokeOptions) => __TAURI_INVOKE<DataStatus_Serialize>("data_status", undefined, options),
+	/**
+	 * Starts downloading and installing the latest card data in the background
+	 * (first run, "Update now", or resume after cancel). Progress arrives as
+	 * `DataJobEvent`s. Does nothing if a job is already running.
+	 */
+	startDataJob: (options?: InvokeOptions) => __TAURI_INVOKE<void>("start_data_job", undefined, options),
+	/** Cancels the running data job. Downloaded bytes are kept for resuming. */
+	cancelDataJob: (options?: InvokeOptions) => __TAURI_INVOKE<void>("cancel_data_job", undefined, options),
+	/** Checks Scryfall for newer card data now ("Check now", DATA-07). One API call. */
+	checkForUpdates: (options?: InvokeOptions) => typedError<UpdateCheck_Serialize, AppError>(__TAURI_INVOKE("check_for_updates", undefined, options)),
+};
+
+/** Events */
+export const events = {
+	dataJobEvent: makeEvent<DataJobEvent_Serialize, DataJobEvent_Deserialize>("data-job-event"),
+	updateStatusEvent: makeEvent<UpdateStatusEvent_Serialize, UpdateStatusEvent_Deserialize>("update-status-event"),
 };
 
 /** Built-in Tauri events */
@@ -87,6 +105,75 @@ export type AppPaths = {
 	log_dir: string,
 };
 
+/**  Progress and outcome of the data job. */
+export type DataJobEvent = DataJobEvent_Serialize | DataJobEvent_Deserialize;
+
+/**  Progress and outcome of the data job. */
+export type DataJobEvent_Deserialize = { kind: "progress"; step: JobStep; 
+/**  Bytes downloaded or read so far, when the step has a byte count. */
+done?: number | null; total?: number | null; 
+/**  Records loaded so far, while loading. */
+records?: number | null } | { kind: "finished"; provenance: DataProvenance_Deserialize } | { kind: "failed"; error: AppError } | { kind: "cancelled" };
+
+/**  Progress and outcome of the data job. */
+export type DataJobEvent_Serialize = { kind: "progress"; step: JobStep; 
+/**  Bytes downloaded or read so far, when the step has a byte count. */
+done: number | null; total: number | null; 
+/**  Records loaded so far, while loading. */
+records: number | null } | { kind: "finished"; provenance: DataProvenance_Serialize } | { kind: "failed"; error: AppError } | { kind: "cancelled" };
+
+/**  Provenance of the installed card database. */
+export type DataProvenance = DataProvenance_Serialize | DataProvenance_Deserialize;
+
+/**  Provenance of the installed card database. */
+export type DataProvenance_Deserialize = {
+	/**  Scryfall bulk file type, e.g. `default_cards`. */
+	bulk_type: string,
+	/**  `updated_at` of the bulk file, RFC 3339. */
+	updated_at: string,
+	/**  When Grimoire downloaded and ingested it, RFC 3339. */
+	downloaded_at: string,
+	/**  `updated_at` of the rulings file, if ingested. */
+	rulings_updated_at: string | null,
+	card_count: number,
+	printing_count: number,
+	set_count: number,
+	ruling_count: number,
+};
+
+/**  Provenance of the installed card database. */
+export type DataProvenance_Serialize = {
+	/**  Scryfall bulk file type, e.g. `default_cards`. */
+	bulk_type: string,
+	/**  `updated_at` of the bulk file, RFC 3339. */
+	updated_at: string,
+	/**  When Grimoire downloaded and ingested it, RFC 3339. */
+	downloaded_at: string,
+	/**  `updated_at` of the rulings file, if ingested. */
+	rulings_updated_at: string | null,
+	card_count: number,
+	printing_count: number,
+	set_count: number,
+	ruling_count: number,
+};
+
+/**  Everything the UI needs to decide between first run and the main screens. */
+export type DataStatus = DataStatus_Serialize | DataStatus_Deserialize;
+
+/**  Everything the UI needs to decide between first run and the main screens. */
+export type DataStatus_Deserialize = {
+	installed?: InstalledData_Deserialize | null,
+	last_check?: UpdateCheck_Deserialize | null,
+	job_running: boolean,
+};
+
+/**  Everything the UI needs to decide between first run and the main screens. */
+export type DataStatus_Serialize = {
+	installed: InstalledData_Serialize | null,
+	last_check: UpdateCheck_Serialize | null,
+	job_running: boolean,
+};
+
 /**
  *  External pages the app links to. A closed list, so the webview can never ask
  *  the backend to open an arbitrary URL.
@@ -98,6 +185,30 @@ export type Folder = "data" | "cache" | "logs";
 
 /**  Novice guidance level (HELP-01). */
 export type GuidanceLevel = "off" | "light" | "detailed";
+
+/**  Installed data, for the home screen and Settings (DATA-08). */
+export type InstalledData = InstalledData_Serialize | InstalledData_Deserialize;
+
+/**  Installed data, for the home screen and Settings (DATA-08). */
+export type InstalledData_Deserialize = {
+	provenance?: DataProvenance_Deserialize | null,
+	cards: number,
+	printings: number,
+	sets: number,
+	rulings: number,
+};
+
+/**  Installed data, for the home screen and Settings (DATA-08). */
+export type InstalledData_Serialize = {
+	provenance: DataProvenance_Serialize | null,
+	cards: number,
+	printings: number,
+	sets: number,
+	rulings: number,
+};
+
+/**  What the data job is doing, for the progress UI. */
+export type JobStep = "fetching_index" | "downloading_cards" | "downloading_rulings" | "fetching_sets" | "loading_sets" | "loading_cards" | "loading_rulings" | "indexing" | "finishing";
 
 /**  All user-adjustable settings. */
 export type Settings = Settings_Serialize | Settings_Deserialize;
@@ -125,6 +236,21 @@ export type Settings_Serialize = {
 /**  Color theme (NFR-05). */
 export type Theme = "system" | "light" | "dark";
 
+/**  The result of the last update check, persisted in the user database. */
+export type UpdateCheck = UpdateCheck_Serialize | UpdateCheck_Deserialize;
+
+/**  The result of the last update check, persisted in the user database. */
+export type UpdateCheck_Deserialize = {
+	checked_at: string,
+	status: UpdateStatus_Deserialize,
+};
+
+/**  The result of the last update check, persisted in the user database. */
+export type UpdateCheck_Serialize = {
+	checked_at: string,
+	status: UpdateStatus_Serialize,
+};
+
 /**
  *  How often the launch-time update check may run (DATA-07). The check never
  *  runs more than once per 24 hours regardless (DATA-06).
@@ -139,6 +265,36 @@ export type UpdatePolicy =
 "notify" | 
 /**  Check on launch and download + ingest automatically. */
 "automatic";
+
+/**  Result of comparing installed data with the bulk-data index. */
+export type UpdateStatus = UpdateStatus_Serialize | UpdateStatus_Deserialize;
+
+/**  The update indicator changed (DATA-06). */
+export type UpdateStatusEvent = UpdateStatusEvent_Serialize | UpdateStatusEvent_Deserialize;
+
+/**  The update indicator changed (DATA-06). */
+export type UpdateStatusEvent_Deserialize = {
+	check: UpdateCheck_Deserialize,
+};
+
+/**  The update indicator changed (DATA-06). */
+export type UpdateStatusEvent_Serialize = {
+	check: UpdateCheck_Serialize,
+};
+
+/**  Result of comparing installed data with the bulk-data index. */
+export type UpdateStatus_Deserialize = 
+/**  No card data installed. */
+{ kind: "not_installed" } | { kind: "up_to_date" } | { kind: "available"; updated_at: string; 
+/**  Download size in bytes, if Scryfall reports it. */
+download_size?: number | null };
+
+/**  Result of comparing installed data with the bulk-data index. */
+export type UpdateStatus_Serialize = 
+/**  No card data installed. */
+{ kind: "not_installed" } | { kind: "up_to_date" } | { kind: "available"; updated_at: string; 
+/**  Download size in bytes, if Scryfall reports it. */
+download_size: number | null };
 
 /* Tauri Specta runtime */
 async function typedError<T, E>(result: Promise<T>): Promise<{ status: "ok"; data: T } | { status: "error"; error: E }> {
