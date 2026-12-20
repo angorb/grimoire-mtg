@@ -19,6 +19,14 @@ pub enum DbError {
         found: u32,
         supported: u32,
     },
+    #[error("card database {path} has schema version {found}; this app expects {expected}")]
+    SchemaMismatch {
+        path: PathBuf,
+        found: i64,
+        expected: i64,
+    },
+    #[error("raw card JSON could not be encoded or decoded: {0}")]
+    RawCodec(String),
     #[error("stored value for '{key}' is not valid JSON: {source}")]
     BadValue {
         key: String,

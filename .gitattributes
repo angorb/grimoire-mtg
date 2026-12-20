@@ -3,3 +3,4 @@
 *.ico binary
 *.icns binary
 *.gz binary
+*.bin binary

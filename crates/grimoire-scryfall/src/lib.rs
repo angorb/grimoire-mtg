@@ -3,6 +3,11 @@
 //!
 //! Only this crate talks to the network.
 
+pub mod images;
+pub mod ingest;
+pub mod model;
+pub mod records;
+
 /// The `User-Agent` sent on every request (NET-01).
 pub fn user_agent() -> String {
     format!(

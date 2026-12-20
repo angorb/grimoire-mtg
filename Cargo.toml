@@ -25,6 +25,8 @@ tracing = "0.1"
 time = { version = "0.3", features = ["serde", "formatting", "parsing", "macros"] }
 rusqlite = { version = "0.44", features = ["bundled"] }
 tempfile = "3"
+# zlib-rs (pure Rust) backend: faster gunzip and preset-dictionary support.
+flate2 = { version = "1", default-features = false, features = ["zlib-rs"] }
 specta = { version = "=2.0.0-rc.29", features = ["derive"] }
 
 [workspace.lints.rust]

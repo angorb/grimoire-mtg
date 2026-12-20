@@ -4,11 +4,13 @@
 //! - the **user database** ([`UserDb`]): decks, notes, settings; migrated in place
 //!   with a backup first (ARCH-03);
 //! - the **card database**: rebuilt from Scryfall bulk data and swapped atomically
-//!   (added in M1).
+//!   ([`card`]).
 
+pub mod card;
 pub mod error;
 pub mod migrate;
 pub mod user;
 
+pub use card::{CardDb, CardStore};
 pub use error::DbError;
 pub use user::UserDb;
