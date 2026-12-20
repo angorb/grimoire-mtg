@@ -8,7 +8,10 @@
   import Decks from "./screens/Decks.svelte";
   import DeckEditor from "./screens/DeckEditor.svelte";
   import AskDialog from "./lib/AskDialog.svelte";
-  import { deck } from "./lib/deck.svelte";
+  import ImportDialog from "./lib/ImportDialog.svelte";
+  import ExportDialog from "./lib/ExportDialog.svelte";
+  import { deck, library } from "./lib/deck.svelte";
+  import { importer } from "./lib/importer.svelte";
   import Settings from "./screens/Settings.svelte";
   import ErrorBanner from "./lib/ErrorBanner.svelte";
   import FirstRun from "./screens/FirstRun.svelte";
@@ -26,6 +29,29 @@
   function applyTheme(theme: Theme) {
     if (theme === "system") delete document.documentElement.dataset.theme;
     else document.documentElement.dataset.theme = theme;
+  }
+
+  // After an import, show the deck it went into.
+  importer.onsaved = (id) => {
+    screen = "decks";
+    if (deckId === id) void deck.open(id);
+    else deckId = id;
+    void library.refresh();
+  };
+
+  /** The deck open in the editor, for "add to this deck". */
+  function openDeck() {
+    return screen === "decks" && deckId != null && deck.view
+      ? { id: deck.view.id, name: deck.view.name }
+      : null;
+  }
+
+  /** Pasting a list outside a text field offers to import it (IO-09). */
+  function onPaste(e: ClipboardEvent) {
+    const t = e.target as HTMLElement | null;
+    if (t && (t.closest("input, textarea, select") || t.isContentEditable)) return;
+    const text = e.clipboardData?.getData("text") ?? "";
+    void importer.offerPaste(text);
   }
 
   onMount(async () => {
@@ -47,6 +73,8 @@
     { id: "about", label: "About" },
   ];
 </script>
+
+<svelte:window onpaste={onPaste} />
 
 <div class="shell">
   <nav aria-label="Main">
@@ -104,8 +132,41 @@
   </main>
 </div>
 <AskDialog />
+<ImportDialog />
+<ExportDialog />
+{#if importer.offer}
+  <div class="offer" role="alert">
+    <span>This looks like a deck list.</span>
+    <button
+      class="primary"
+      onclick={() => {
+        const text = importer.offer ?? "";
+        importer.offer = null;
+        void importer.start(text, openDeck());
+      }}
+    >
+      Import it
+    </button>
+    <button onclick={() => (importer.offer = null)}>Dismiss</button>
+  </div>
+{/if}
 
 <style>
+  .offer {
+    position: fixed;
+    left: 50%;
+    bottom: 1.25rem;
+    transform: translateX(-50%);
+    display: flex;
+    gap: 0.6rem;
+    align-items: center;
+    padding: 0.6rem 0.9rem;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    background: var(--surface);
+    box-shadow: 0 6px 24px rgb(0 0 0 / 0.25);
+    z-index: 20;
+  }
   .shell {
     display: grid;
     grid-template-columns: 11rem 1fr;

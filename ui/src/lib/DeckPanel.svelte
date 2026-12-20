@@ -21,6 +21,8 @@
     type Grouping,
   } from "./deck.svelte";
   import { groupEntries, inZone } from "./deckGroups";
+  import { exporter } from "./exporter.svelte";
+  import { importer } from "./importer.svelte";
 
   // The deck side of the editor (DECK-03..09).
   let { view, onfindcommander }: { view: DeckView; onfindcommander: () => void } = $props();
@@ -87,12 +89,11 @@
   }
 
   function onPaste(e: ClipboardEvent) {
-    // A pasted list (several lines) is added line by line (HELP-05).
+    // A pasted list (several lines) goes through import review (IO-08, HELP-05).
     const text = e.clipboardData?.getData("text") ?? "";
-    if (text.includes("\n")) {
+    if (text.trim().includes("\n")) {
       e.preventDefault();
-      quickLine = text;
-      void quickAdd(new SubmitEvent("submit"));
+      void importer.start(text, { id: view.id, name: view.name });
     }
   }
 
@@ -168,6 +169,8 @@
           ? "✓ Legal"
           : `⚠ ${flaggedCount} ${flaggedCount === 1 ? "problem" : "problems"}`}
       </button>
+      <button onclick={() => importer.start("", { id: view.id, name: view.name })}>Import…</button>
+      <button onclick={() => exporter.show(view.id, view.name)}>Export…</button>
       <button
         aria-label="Undo"
         title="Undo (Ctrl/Cmd+Z)"

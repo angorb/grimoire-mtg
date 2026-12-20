@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { importer } from "../lib/importer.svelte";
   import { onMount } from "svelte";
   import { commands, type DeckFormat, type DeckInfo, type FolderInfo } from "../lib/bindings";
   import { unwrap } from "../lib/api";
@@ -121,6 +122,7 @@
 <div class="library">
   <aside aria-label="Folders">
     <button class="primary new" onclick={() => (creating = true)}>New deck</button>
+    <button class="new" onclick={() => importer.start()}>Import a list…</button>
     <ul>
       <li>
         <button aria-current={place === "all" ? "true" : undefined} onclick={() => (place = "all")}>
