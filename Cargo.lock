@@ -1479,6 +1479,14 @@ dependencies = [
 [[package]]
 name = "grimoire-formats"
 version = "0.1.0"
+dependencies = [
+ "grimoire-core",
+ "grimoire-db",
+ "grimoire-scryfall",
+ "tempfile",
+ "thiserror 2.0.21",
+ "time",
+]
 
 [[package]]
 name = "grimoire-images"

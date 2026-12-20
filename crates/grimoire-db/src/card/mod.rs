@@ -5,6 +5,7 @@
 //! file with a different version is treated as absent and rebuilt.
 
 mod builder;
+mod lookup;
 mod raw;
 mod read;
 mod schema;
@@ -13,6 +14,7 @@ mod store;
 pub use builder::{
     BuiltDb, CardDbBuilder, NewCard, NewFace, NewPrinting, NewRuling, NewSet, NewSymbol,
 };
+pub use lookup::{CardDisplay, NamedCard, PrintingInfo, image_face_count};
 pub use raw::RAW_ENCODING;
 pub use read::{CardCounts, CardDb};
 pub use schema::CARD_SCHEMA_VERSION;

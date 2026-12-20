@@ -1,4 +1,11 @@
-//! Deck list import/export (IO-01..10). Parsers arrive in M4.
+//! Deck list import/export (IO-01..10). The line parser arrives first, for
+//! quick-add (DECK-04); whole-list parsers arrive in M4.
+
+pub mod line;
+pub mod resolve;
+
+pub use line::{CardLine, LineError, parse_line};
+pub use resolve::{ResolveError, ResolvedLine, resolve_line};
 
 /// A deck list text format Grimoire can read or write.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

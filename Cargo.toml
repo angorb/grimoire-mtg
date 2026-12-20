@@ -13,6 +13,7 @@ publish = false
 
 [workspace.dependencies]
 grimoire-core = { path = "crates/grimoire-core" }
+grimoire-formats = { path = "crates/grimoire-formats" }
 grimoire-db = { path = "crates/grimoire-db" }
 grimoire-images = { path = "crates/grimoire-images" }
 grimoire-scryfall = { path = "crates/grimoire-scryfall" }
