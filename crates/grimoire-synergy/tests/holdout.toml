@@ -1,0 +1,885 @@
+# Holdout set for the tagger (SYN-09). 110 cards drawn at random (seed
+# 20261221) from the 600 most-played Commander cards by EDHREC rank that are
+# not in corpus.toml. Labeled with the definitions in corpus.toml after the
+# rules were written, and committed before they were scored: the rules were
+# never tuned against these cards, so this is the honest precision estimate.
+
+[[card]]
+name = "Exotic Orchard"
+layout = "normal"
+type_line = "Land"
+oracle_text = "{T}: Add one mana of any color that a land an opponent controls could produce."
+keywords = []
+tags = []
+
+[[card]]
+name = "Rogue's Passage"
+layout = "normal"
+type_line = "Land"
+oracle_text = "{T}: Add {C}.\n{4}, {T}: Target creature can't be blocked this turn."
+keywords = []
+tags = []
+
+[[card]]
+name = "Scalding Tarn"
+layout = "normal"
+type_line = "Land"
+oracle_text = "{T}, Pay 1 life, Sacrifice this land: Search your library for an Island or Mountain card, put it onto the battlefield, then shuffle."
+keywords = []
+tags = []
+
+[[card]]
+name = "Overgrown Tomb"
+layout = "normal"
+type_line = "Land — Swamp Forest"
+oracle_text = "({T}: Add {B} or {G}.)\nAs this land enters, you may pay 2 life. If you don't, it enters tapped."
+keywords = []
+tags = []
+
+[[card]]
+name = "Deflecting Swat"
+layout = "normal"
+type_line = "Instant"
+oracle_text = "If you control a commander, you may cast this spell without paying its mana cost.\nYou may choose new targets for target spell or ability."
+keywords = []
+tags = []
+
+[[card]]
+name = "Boseiju, Who Endures"
+layout = "normal"
+type_line = "Legendary Land"
+oracle_text = "{T}: Add {G}.\nChannel — {1}{G}, Discard this card: Destroy target artifact, enchantment, or nonbasic land an opponent controls. That player may search their library for a land card with a basic land type, put it onto the battlefield, then shuffle. This ability costs {1} less to activate for each legendary creature you control."
+keywords = ["Channel"]
+tags = ["removal"]
+
+[[card]]
+name = "Temple Garden"
+layout = "normal"
+type_line = "Land — Forest Plains"
+oracle_text = "({T}: Add {G} or {W}.)\nAs this land enters, you may pay 2 life. If you don't, it enters tapped."
+keywords = []
+tags = []
+
+[[card]]
+name = "Sunken Hollow"
+layout = "normal"
+type_line = "Land — Island Swamp"
+oracle_text = "({T}: Add {U} or {B}.)\nThis land enters tapped unless you control two or more basic lands."
+keywords = []
+tags = []
+
+[[card]]
+name = "Garruk's Uprising"
+layout = "normal"
+type_line = "Enchantment"
+oracle_text = "When this enchantment enters, if you control a creature with power 4 or greater, draw a card.\nCreatures you control have trample. (Each of those creatures can deal excess combat damage to the player or planeswalker it's attacking.)\nWhenever a creature you control with power 4 or greater enters, draw a card."
+keywords = []
+tags = ["card_draw", "etb_trigger"]
+
+[[card]]
+name = "Frantic Search"
+layout = "normal"
+type_line = "Instant"
+oracle_text = "Draw two cards, then discard two cards. Untap up to three lands."
+keywords = []
+tags = ["card_draw"]
+
+[[card]]
+name = "Canopy Vista"
+layout = "normal"
+type_line = "Land — Forest Plains"
+oracle_text = "({T}: Add {G} or {W}.)\nThis land enters tapped unless you control two or more basic lands."
+keywords = []
+tags = []
+
+[[card]]
+name = "Vampiric Tutor"
+layout = "normal"
+type_line = "Instant"
+oracle_text = "Search your library for a card, then shuffle and put that card on top. You lose 2 life."
+keywords = []
+tags = []
+
+[[card]]
+name = "Caves of Koilos"
+layout = "normal"
+type_line = "Land"
+oracle_text = "{T}: Add {C}.\n{T}: Add {W} or {B}. This land deals 1 damage to you."
+keywords = []
+tags = []
+
+[[card]]
+name = "Black Market Connections"
+layout = "normal"
+type_line = "Enchantment"
+oracle_text = "At the beginning of your first main phase, choose one or more —\n• Sell Contraband — Create a Treasure token. You lose 1 life.\n• Buy Information — Draw a card. You lose 2 life.\n• Hire a Mercenary — Create a 3/2 colorless Shapeshifter creature token with changeling. You lose 3 life. (It is every creature type.)"
+keywords = ["Hire a Mercenary", "Treasure", "Sell Contraband", "Buy Information"]
+tags = ["ramp", "card_draw", "makes_tokens", "makes_artifact_tokens"]
+
+[[card]]
+name = "Wayfarer's Bauble"
+layout = "normal"
+type_line = "Artifact"
+oracle_text = "{2}, {T}, Sacrifice this artifact: Search your library for a basic land card, put that card onto the battlefield tapped, then shuffle."
+keywords = []
+tags = ["ramp"]
+
+[[card]]
+name = "Sunpetal Grove"
+layout = "normal"
+type_line = "Land"
+oracle_text = "This land enters tapped unless you control a Forest or a Plains.\n{T}: Add {G} or {W}."
+keywords = []
+tags = []
+
+[[card]]
+name = "Roaming Throne"
+layout = "normal"
+type_line = "Artifact Creature — Golem"
+oracle_text = "Ward {2}\nAs this creature enters, choose a creature type.\nThis creature is the chosen type in addition to its other types.\nIf a triggered ability of another creature you control of the chosen type triggers, it triggers an additional time."
+keywords = ["Ward"]
+tags = []
+
+[[card]]
+name = "Sulfurous Springs"
+layout = "normal"
+type_line = "Land"
+oracle_text = "{T}: Add {C}.\n{T}: Add {B} or {R}. This land deals 1 damage to you."
+keywords = []
+tags = []
+
+[[card]]
+name = "Llanowar Wastes"
+layout = "normal"
+type_line = "Land"
+oracle_text = "{T}: Add {C}.\n{T}: Add {B} or {G}. This land deals 1 damage to you."
+keywords = []
+tags = []
+
+[[card]]
+name = "Delighted Halfling"
+layout = "normal"
+type_line = "Creature — Halfling Citizen"
+oracle_text = "{T}: Add {C}.\n{T}: Add one mana of any color. Spend this mana only to cast a legendary spell, and that spell can't be countered."
+keywords = []
+tags = ["ramp"]
+
+[[card]]
+name = "Sink into Stupor // Soporific Springs"
+layout = "modal_dfc"
+type_line = "Instant // Land"
+oracle_text = "Return target spell or nonland permanent an opponent controls to its owner's hand.\n//\nAs this land enters, you may pay 3 life. If you don't, it enters tapped.\n{T}: Add {U}."
+keywords = []
+tags = ["removal"]
+
+[[card]]
+name = "Spectator Seating"
+layout = "normal"
+type_line = "Land"
+oracle_text = "This land enters tapped unless you have two or more opponents.\n{T}: Add {R} or {W}."
+keywords = []
+tags = []
+
+[[card]]
+name = "Gemstone Caverns"
+layout = "normal"
+type_line = "Legendary Land"
+oracle_text = "If this card is in your opening hand and you're not the starting player, you may begin the game with Gemstone Caverns on the battlefield with a luck counter on it. If you do, exile a card from your hand.\n{T}: Add {C}. If Gemstone Caverns has a luck counter on it, instead add one mana of any color."
+keywords = []
+tags = []
+
+[[card]]
+name = "Boros Charm"
+layout = "normal"
+type_line = "Instant"
+oracle_text = "Choose one —\n• Boros Charm deals 4 damage to target player or planeswalker.\n• Permanents you control gain indestructible until end of turn.\n• Target creature gains double strike until end of turn."
+keywords = []
+tags = []
+
+[[card]]
+name = "Three Tree City"
+layout = "normal"
+type_line = "Legendary Land"
+oracle_text = "As Three Tree City enters, choose a creature type.\n{T}: Add {C}.\n{2}, {T}: Choose a color. Add an amount of mana of that color equal to the number of creatures you control of the chosen type."
+keywords = []
+tags = []
+
+[[card]]
+name = "Spire Garden"
+layout = "normal"
+type_line = "Land"
+oracle_text = "This land enters tapped unless you have two or more opponents.\n{T}: Add {R} or {G}."
+keywords = []
+tags = []
+
+[[card]]
+name = "Prismatic Vista"
+layout = "normal"
+type_line = "Land"
+oracle_text = "{T}, Pay 1 life, Sacrifice this land: Search your library for a basic land card, put it onto the battlefield, then shuffle."
+keywords = []
+tags = []
+
+[[card]]
+name = "Patchwork Banner"
+layout = "normal"
+type_line = "Artifact"
+oracle_text = "As this artifact enters, choose a creature type.\nCreatures you control of the chosen type get +1/+1.\n{T}: Add one mana of any color."
+keywords = []
+tags = ["ramp"]
+
+[[card]]
+name = "Wild Growth"
+layout = "normal"
+type_line = "Enchantment — Aura"
+oracle_text = "Enchant land\nWhenever enchanted land is tapped for mana, its controller adds an additional {G}."
+keywords = ["Enchant"]
+tags = ["ramp"]
+
+[[card]]
+name = "Mirkwood Bats"
+layout = "normal"
+type_line = "Creature — Bat"
+oracle_text = "Flying\nWhenever you create or sacrifice a token, each opponent loses 1 life."
+keywords = ["Flying"]
+tags = []
+
+[[card]]
+name = "Takenuma, Abandoned Mire"
+layout = "normal"
+type_line = "Legendary Land"
+oracle_text = "{T}: Add {B}.\nChannel — {3}{B}, Discard this card: Mill three cards, then return a creature or planeswalker card from your graveyard to your hand. This ability costs {1} less to activate for each legendary creature you control."
+keywords = ["Mill", "Channel"]
+tags = ["recursion", "self_mill"]
+
+[[card]]
+name = "Deserted Beach"
+layout = "normal"
+type_line = "Land"
+oracle_text = "This land enters tapped unless you control two or more other lands.\n{T}: Add {W} or {U}."
+keywords = []
+tags = []
+
+[[card]]
+name = "Mox Opal"
+layout = "normal"
+type_line = "Legendary Artifact"
+oracle_text = "Metalcraft — {T}: Add one mana of any color. Activate only if you control three or more artifacts."
+keywords = ["Metalcraft"]
+tags = ["ramp", "artifacts_matter"]
+
+[[card]]
+name = "Mox Diamond"
+layout = "normal"
+type_line = "Artifact"
+oracle_text = "If this artifact would enter, you may discard a land card instead. If you do, put this artifact onto the battlefield. If you don't, put it into its owner's graveyard.\n{T}: Add one mana of any color."
+keywords = []
+tags = ["ramp"]
+
+[[card]]
+name = "Harrow"
+layout = "normal"
+type_line = "Instant"
+oracle_text = "As an additional cost to cast this spell, sacrifice a land.\nSearch your library for up to two basic land cards, put them onto the battlefield, then shuffle."
+keywords = []
+tags = ["ramp"]
+
+[[card]]
+name = "Jet Medallion"
+layout = "normal"
+type_line = "Artifact"
+oracle_text = "Black spells you cast cost {1} less to cast."
+keywords = []
+tags = []
+
+[[card]]
+name = "Inspiring Call"
+layout = "normal"
+type_line = "Instant"
+oracle_text = "Draw a card for each creature you control with a +1/+1 counter on it. Those creatures gain indestructible until end of turn. (Damage and effects that say \"destroy\" don't destroy them.)"
+keywords = []
+tags = ["card_draw"]
+
+[[card]]
+name = "Reality Shift"
+layout = "normal"
+type_line = "Instant"
+oracle_text = "Exile target creature. Its controller manifests the top card of their library. (That player puts the top card of their library onto the battlefield face down as a 2/2 creature. If it's a creature card, it can be turned face up any time for its mana cost.)"
+keywords = ["Manifest"]
+tags = ["removal"]
+
+[[card]]
+name = "Cascade Bluffs"
+layout = "normal"
+type_line = "Land"
+oracle_text = "{T}: Add {C}.\n{U/R}, {T}: Add {U}{U}, {U}{R}, or {R}{R}."
+keywords = []
+tags = []
+
+[[card]]
+name = "Choked Estuary"
+layout = "normal"
+type_line = "Land"
+oracle_text = "As this land enters, you may reveal an Island or Swamp card from your hand. If you don't, this land enters tapped.\n{T}: Add {U} or {B}."
+keywords = []
+tags = []
+
+[[card]]
+name = "Finale of Devastation"
+layout = "normal"
+type_line = "Sorcery"
+oracle_text = "Search your library and/or graveyard for a creature card with mana value X or less and put it onto the battlefield. If you search your library this way, shuffle. If X is 10 or more, creatures you control get +X/+X and gain haste until end of turn."
+keywords = []
+tags = ["recursion"]
+
+[[card]]
+name = "Authority of the Consuls"
+layout = "normal"
+type_line = "Enchantment"
+oracle_text = "Creatures your opponents control enter tapped.\nWhenever a creature an opponent controls enters, you gain 1 life."
+keywords = []
+tags = ["lifegain"]
+
+[[card]]
+name = "Seat of the Synod"
+layout = "normal"
+type_line = "Artifact Land"
+oracle_text = "{T}: Add {U}."
+keywords = []
+tags = []
+
+[[card]]
+name = "Temple of Epiphany"
+layout = "normal"
+type_line = "Land"
+oracle_text = "This land enters tapped.\nWhen this land enters, scry 1. (Look at the top card of your library. You may put that card on the bottom.)\n{T}: Add {U} or {R}."
+keywords = ["Scry"]
+tags = ["etb_trigger"]
+
+[[card]]
+name = "Temple of Enlightenment"
+layout = "normal"
+type_line = "Land"
+oracle_text = "This land enters tapped.\nWhen this land enters, scry 1. (Look at the top card of your library. You may put that card on the bottom.)\n{T}: Add {W} or {U}."
+keywords = ["Scry"]
+tags = ["etb_trigger"]
+
+[[card]]
+name = "Simic Growth Chamber"
+layout = "normal"
+type_line = "Land"
+oracle_text = "This land enters tapped.\nWhen this land enters, return a land you control to its owner's hand.\n{T}: Add {G}{U}."
+keywords = []
+tags = ["etb_trigger"]
+
+[[card]]
+name = "Sevinne's Reclamation"
+layout = "normal"
+type_line = "Sorcery"
+oracle_text = "Return target permanent card with mana value 3 or less from your graveyard to the battlefield. If this spell was cast from a graveyard, you may copy this spell and may choose a new target for the copy.\nFlashback {4}{W} (You may cast this card from your graveyard for its flashback cost. Then exile it.)"
+keywords = ["Flashback"]
+tags = ["recursion"]
+
+[[card]]
+name = "Arcane Sanctum"
+layout = "normal"
+type_line = "Land"
+oracle_text = "This land enters tapped.\n{T}: Add {W}, {U}, or {B}."
+keywords = []
+tags = []
+
+[[card]]
+name = "Golgari Rot Farm"
+layout = "normal"
+type_line = "Land"
+oracle_text = "This land enters tapped.\nWhen this land enters, return a land you control to its owner's hand.\n{T}: Add {B}{G}."
+keywords = []
+tags = ["etb_trigger"]
+
+[[card]]
+name = "Land Tax"
+layout = "normal"
+type_line = "Enchantment"
+oracle_text = "At the beginning of your upkeep, if an opponent controls more lands than you, you may search your library for up to three basic land cards, reveal them, put them into your hand, then shuffle."
+keywords = []
+tags = ["card_draw"]
+
+[[card]]
+name = "Spark Double"
+layout = "normal"
+type_line = "Creature — Illusion"
+oracle_text = "You may have this creature enter as a copy of a creature or planeswalker you control, except it enters with an additional +1/+1 counter on it if it's a creature, it enters with an additional loyalty counter on it if it's a planeswalker, and it isn't legendary."
+keywords = []
+tags = ["plus_one_counters"]
+
+[[card]]
+name = "Great Furnace"
+layout = "normal"
+type_line = "Artifact Land"
+oracle_text = "{T}: Add {R}."
+keywords = []
+tags = []
+
+[[card]]
+name = "Shifting Woodland"
+layout = "normal"
+type_line = "Land"
+oracle_text = "This land enters tapped unless you control a Forest.\n{T}: Add {G}.\nDelirium — {2}{G}{G}: This land becomes a copy of target permanent card in your graveyard until end of turn. Activate only if there are four or more card types among cards in your graveyard."
+keywords = ["Delirium"]
+tags = []
+
+[[card]]
+name = "Blackblade Reforged"
+layout = "normal"
+type_line = "Legendary Artifact — Equipment"
+oracle_text = "Equipped creature gets +1/+1 for each land you control.\nEquip legendary creature {3}\nEquip {7}"
+keywords = ["Equip"]
+tags = []
+
+[[card]]
+name = "Helm of the Host"
+layout = "normal"
+type_line = "Legendary Artifact — Equipment"
+oracle_text = "At the beginning of combat on your turn, create a token that's a copy of equipped creature, except the token isn't legendary. That token gains haste.\nEquip {5}"
+keywords = ["Equip"]
+tags = ["makes_tokens"]
+
+[[card]]
+name = "Temple of Malady"
+layout = "normal"
+type_line = "Land"
+oracle_text = "This land enters tapped.\nWhen this land enters, scry 1. (Look at the top card of your library. You may put that card on the bottom.)\n{T}: Add {B} or {G}."
+keywords = ["Scry"]
+tags = ["etb_trigger"]
+
+[[card]]
+name = "Zagoth Triome"
+layout = "normal"
+type_line = "Land — Swamp Forest Island"
+oracle_text = "({T}: Add {B}, {G}, or {U}.)\nThis land enters tapped.\nCycling {3} ({3}, Discard this card: Draw a card.)"
+keywords = ["Cycling"]
+tags = []
+
+[[card]]
+name = "Dimir Aqueduct"
+layout = "normal"
+type_line = "Land"
+oracle_text = "This land enters tapped.\nWhen this land enters, return a land you control to its owner's hand.\n{T}: Add {U}{B}."
+keywords = []
+tags = ["etb_trigger"]
+
+[[card]]
+name = "Warren Soultrader"
+layout = "normal"
+type_line = "Creature — Zombie Goblin Wizard"
+oracle_text = "Pay 1 life, Sacrifice another creature: Create a Treasure token. (It's an artifact with \"{T}, Sacrifice this token: Add one mana of any color.\")"
+keywords = ["Treasure"]
+tags = ["sacrifice_outlet", "ramp", "makes_artifact_tokens"]
+
+[[card]]
+name = "Seaside Citadel"
+layout = "normal"
+type_line = "Land"
+oracle_text = "This land enters tapped.\n{T}: Add {G}, {W}, or {U}."
+keywords = []
+tags = []
+
+[[card]]
+name = "Cursed Mirror"
+layout = "normal"
+type_line = "Artifact"
+oracle_text = "{T}: Add {R}.\nAs this artifact enters, you may have it become a copy of any creature on the battlefield until end of turn, except it has haste."
+keywords = []
+tags = ["ramp"]
+
+[[card]]
+name = "Shineshadow Snarl"
+layout = "normal"
+type_line = "Land"
+oracle_text = "As this land enters, you may reveal a Plains or Swamp card from your hand. If you don't, this land enters tapped.\n{T}: Add {W} or {B}."
+keywords = []
+tags = []
+
+[[card]]
+name = "Bayou"
+layout = "normal"
+type_line = "Land — Swamp Forest"
+oracle_text = "({T}: Add {B} or {G}.)"
+keywords = []
+tags = []
+
+[[card]]
+name = "Snakeskin Veil"
+layout = "normal"
+type_line = "Instant"
+oracle_text = "Put a +1/+1 counter on target creature you control. It gains hexproof until end of turn. (It can't be the target of spells or abilities your opponents control.)"
+keywords = []
+tags = ["plus_one_counters"]
+
+[[card]]
+name = "Pearl Medallion"
+layout = "normal"
+type_line = "Artifact"
+oracle_text = "White spells you cast cost {1} less to cast."
+keywords = []
+tags = []
+
+[[card]]
+name = "Mondrak, Glory Dominus"
+layout = "normal"
+type_line = "Legendary Creature — Phyrexian Horror"
+oracle_text = "If one or more tokens would be created under your control, twice that many of those tokens are created instead.\n{1}{W/P}{W/P}, Sacrifice two other artifacts and/or creatures: Put an indestructible counter on Mondrak. ({W/P} can be paid with either {W} or 2 life.)"
+keywords = []
+tags = ["sacrifice_outlet"]
+
+[[card]]
+name = "Expedition Map"
+layout = "normal"
+type_line = "Artifact"
+oracle_text = "{2}, {T}, Sacrifice this artifact: Search your library for a land card, reveal it, put it into your hand, then shuffle."
+keywords = []
+tags = []
+
+[[card]]
+name = "Red Elemental Blast"
+layout = "normal"
+type_line = "Instant"
+oracle_text = "Choose one —\n• Counter target blue spell.\n• Destroy target blue permanent."
+keywords = []
+tags = ["counterspell", "removal"]
+
+[[card]]
+name = "Tainted Wood"
+layout = "normal"
+type_line = "Land"
+oracle_text = "{T}: Add {C}.\n{T}: Add {B} or {G}. Activate only if you control a Swamp."
+keywords = []
+tags = []
+
+[[card]]
+name = "Ancient Den"
+layout = "normal"
+type_line = "Artifact Land"
+oracle_text = "{T}: Add {W}."
+keywords = []
+tags = []
+
+[[card]]
+name = "Tatyova, Benthic Druid"
+layout = "normal"
+type_line = "Legendary Creature — Merfolk Druid"
+oracle_text = "Landfall — Whenever a land you control enters, you gain 1 life and draw a card."
+keywords = ["Landfall"]
+tags = ["lifegain", "card_draw"]
+
+[[card]]
+name = "Blasphemous Edict"
+layout = "normal"
+type_line = "Sorcery"
+oracle_text = "You may pay {B} rather than pay this spell's mana cost if there are thirteen or more creatures on the battlefield.\nEach player sacrifices thirteen creatures of their choice."
+keywords = []
+tags = ["board_wipe"]
+
+[[card]]
+name = "Pinnacle Monk // Mystic Peak"
+layout = "modal_dfc"
+type_line = "Creature — Djinn Monk // Land"
+oracle_text = "Prowess (Whenever you cast a noncreature spell, this creature gets +1/+1 until end of turn.)\nWhen this creature enters, return target instant or sorcery card from your graveyard to your hand.\n//\nAs this land enters, you may pay 3 life. If you don't, it enters tapped.\n{T}: Add {R}."
+keywords = ["Prowess"]
+tags = ["spells_matter", "recursion", "etb_trigger"]
+
+[[card]]
+name = "Return the Favor"
+layout = "normal"
+type_line = "Instant"
+oracle_text = "Spree (Choose one or more additional costs.)\n+ {1} — Copy target instant spell, sorcery spell, activated ability, or triggered ability. You may choose new targets for the copy.\n+ {1} — Change the target of target spell or ability with a single target."
+keywords = ["Spree"]
+tags = []
+
+[[card]]
+name = "Ziatora's Proving Ground"
+layout = "normal"
+type_line = "Land — Swamp Mountain Forest"
+oracle_text = "({T}: Add {B}, {R}, or {G}.)\nThis land enters tapped.\nCycling {3} ({3}, Discard this card: Draw a card.)"
+keywords = ["Cycling"]
+tags = []
+
+[[card]]
+name = "Springleaf Drum"
+layout = "normal"
+type_line = "Artifact"
+oracle_text = "{T}, Tap an untapped creature you control: Add one mana of any color."
+keywords = []
+tags = ["ramp"]
+
+[[card]]
+name = "Conduit of Worlds"
+layout = "normal"
+type_line = "Artifact"
+oracle_text = "You may play lands from your graveyard.\n{T}: Choose target nonland permanent card in your graveyard. If you haven't cast a spell this turn, you may cast that card. If you do, you can't cast additional spells this turn. Activate only as a sorcery."
+keywords = []
+tags = ["recursion"]
+
+[[card]]
+name = "Shadowy Backstreet"
+layout = "normal"
+type_line = "Land — Plains Swamp"
+oracle_text = "({T}: Add {W} or {B}.)\nThis land enters tapped.\nWhen this land enters, surveil 1. (Look at the top card of your library. You may put it into your graveyard.)"
+keywords = ["Surveil"]
+tags = ["etb_trigger"]
+
+[[card]]
+name = "Selfless Spirit"
+layout = "normal"
+type_line = "Creature — Spirit Cleric"
+oracle_text = "Flying\nSacrifice this creature: Creatures you control gain indestructible until end of turn."
+keywords = ["Flying"]
+tags = []
+
+[[card]]
+name = "Gloomlake Verge"
+layout = "normal"
+type_line = "Land"
+oracle_text = "{T}: Add {U}.\n{T}: Add {B}. Activate only if you control an Island or a Swamp."
+keywords = []
+tags = []
+
+[[card]]
+name = "Culling Ritual"
+layout = "normal"
+type_line = "Sorcery"
+oracle_text = "Destroy each nonland permanent with mana value 2 or less. Add {B} or {G} for each permanent destroyed this way."
+keywords = []
+tags = ["board_wipe"]
+
+[[card]]
+name = "Access Tunnel"
+layout = "normal"
+type_line = "Land"
+oracle_text = "{T}: Add {C}.\n{3}, {T}: Target creature with power 3 or less can't be blocked this turn."
+keywords = []
+tags = []
+
+[[card]]
+name = "Hydroelectric Specimen // Hydroelectric Laboratory"
+layout = "modal_dfc"
+type_line = "Creature — Weird // Land"
+oracle_text = "Flash\nWhen this creature enters, you may change the target of target instant or sorcery spell with a single target to this creature.\n//\nAs this land enters, you may pay 3 life. If you don't, it enters tapped.\n{T}: Add {U}."
+keywords = ["Flash"]
+tags = ["etb_trigger"]
+
+[[card]]
+name = "Mangara, the Diplomat"
+layout = "normal"
+type_line = "Legendary Creature — Human Cleric"
+oracle_text = "Lifelink\nWhenever an opponent attacks with creatures, if two or more of those creatures are attacking you and/or planeswalkers you control, draw a card.\nWhenever an opponent casts their second spell each turn, draw a card."
+keywords = ["Lifelink"]
+tags = ["lifegain", "card_draw"]
+
+[[card]]
+name = "Elspeth, Storm Slayer"
+layout = "normal"
+type_line = "Legendary Planeswalker — Elspeth"
+oracle_text = "If one or more tokens would be created under your control, twice that many of those tokens are created instead.\n+1: Create a 1/1 white Soldier creature token.\n0: Put a +1/+1 counter on each creature you control. Those creatures gain flying until your next turn.\n−3: Destroy target creature an opponent controls with mana value 3 or greater."
+keywords = []
+tags = ["makes_tokens", "plus_one_counters"]
+
+[[card]]
+name = "Boggart Trawler // Boggart Bog"
+layout = "modal_dfc"
+type_line = "Creature — Goblin // Land"
+oracle_text = "When this creature enters, exile target player's graveyard.\n//\nAs this land enters, you may pay 3 life. If you don't, it enters tapped.\n{T}: Add {B}."
+keywords = []
+tags = ["etb_trigger"]
+
+[[card]]
+name = "Ancient Copper Dragon"
+layout = "normal"
+type_line = "Creature — Elder Dragon"
+oracle_text = "Flying\nWhenever this creature deals combat damage to a player, roll a d20. You create a number of Treasure tokens equal to the result."
+keywords = ["Flying", "Treasure"]
+tags = ["ramp", "makes_artifact_tokens"]
+
+[[card]]
+name = "Thundering Falls"
+layout = "normal"
+type_line = "Land — Island Mountain"
+oracle_text = "({T}: Add {U} or {R}.)\nThis land enters tapped.\nWhen this land enters, surveil 1. (Look at the top card of your library. You may put it into your graveyard.)"
+keywords = ["Surveil"]
+tags = ["etb_trigger"]
+
+[[card]]
+name = "Ozolith, the Shattered Spire"
+layout = "normal"
+type_line = "Legendary Artifact"
+oracle_text = "If one or more +1/+1 counters would be put on an artifact or creature you control, that many plus one +1/+1 counters are put on it instead.\n{1}{G}, {T}: Put a +1/+1 counter on target artifact or creature you control. Activate only as a sorcery.\nCycling {2} ({2}, Discard this card: Draw a card.)"
+keywords = ["Cycling"]
+tags = ["plus_one_counters"]
+
+[[card]]
+name = "Meticulous Archive"
+layout = "normal"
+type_line = "Land — Plains Island"
+oracle_text = "({T}: Add {W} or {U}.)\nThis land enters tapped.\nWhen this land enters, surveil 1. (Look at the top card of your library. You may put it into your graveyard.)"
+keywords = ["Surveil"]
+tags = ["etb_trigger"]
+
+[[card]]
+name = "Windbrisk Heights"
+layout = "normal"
+type_line = "Land"
+oracle_text = "Hideaway 4 (When this land enters, look at the top four cards of your library, exile one face down, then put the rest on the bottom in a random order.)\nThis land enters tapped.\n{T}: Add {W}.\n{W}, {T}: You may play the exiled card without paying its mana cost if you attacked with three or more creatures this turn."
+keywords = ["Hideaway"]
+tags = ["etb_trigger"]
+
+[[card]]
+name = "Pyretic Ritual"
+layout = "normal"
+type_line = "Instant"
+oracle_text = "Add {R}{R}{R}."
+keywords = []
+tags = []
+
+[[card]]
+name = "Intangible Virtue"
+layout = "normal"
+type_line = "Enchantment"
+oracle_text = "Creature tokens you control get +1/+1 and have vigilance."
+keywords = []
+tags = []
+
+[[card]]
+name = "Mentor of the Meek"
+layout = "normal"
+type_line = "Creature — Human Soldier"
+oracle_text = "Whenever another creature you control with power 2 or less enters, you may pay {1}. If you do, draw a card."
+keywords = []
+tags = ["card_draw"]
+
+[[card]]
+name = "Thought Monitor"
+layout = "normal"
+type_line = "Artifact Creature — Construct"
+oracle_text = "Affinity for artifacts (This spell costs {1} less to cast for each artifact you control.)\nFlying\nWhen this creature enters, draw two cards."
+keywords = ["Flying", "Affinity"]
+tags = ["card_draw", "etb_trigger", "artifacts_matter"]
+
+[[card]]
+name = "Springheart Nantuko"
+layout = "normal"
+type_line = "Enchantment Creature — Insect Monk"
+oracle_text = "Bestow {1}{G}\nEnchanted creature gets +1/+1.\nLandfall — Whenever a land you control enters, you may pay {1}{G} if this permanent is attached to a creature you control. If you do, create a token that's a copy of that creature. If you didn't create a token this way, create a 1/1 green Insect creature token."
+keywords = ["Bestow", "Landfall"]
+tags = ["makes_tokens"]
+
+[[card]]
+name = "Reflections of Littjara"
+layout = "normal"
+type_line = "Enchantment"
+oracle_text = "As this enchantment enters, choose a creature type.\nWhenever you cast a spell of the chosen type, copy that spell. (A copy of a permanent spell becomes a token.)"
+keywords = []
+tags = []
+
+[[card]]
+name = "Grim Tutor"
+layout = "normal"
+type_line = "Sorcery"
+oracle_text = "Search your library for a card, put that card into your hand, then shuffle. You lose 3 life."
+keywords = []
+tags = []
+
+[[card]]
+name = "Archivist of Oghma"
+layout = "normal"
+type_line = "Creature — Halfling Cleric"
+oracle_text = "Flash\nWhenever an opponent searches their library, you gain 1 life and draw a card."
+keywords = ["Flash"]
+tags = ["lifegain", "card_draw"]
+
+[[card]]
+name = "Tyvar's Stand"
+layout = "normal"
+type_line = "Instant"
+oracle_text = "Target creature you control gets +X/+X and gains hexproof and indestructible until end of turn. (It can't be the target of spells or abilities your opponents control. Damage and effects that say \"destroy\" don't destroy it.)"
+keywords = []
+tags = []
+
+[[card]]
+name = "Thornspire Verge"
+layout = "normal"
+type_line = "Land"
+oracle_text = "{T}: Add {R}.\n{T}: Add {G}. Activate only if you control a Mountain or a Forest."
+keywords = []
+tags = []
+
+[[card]]
+name = "Bleachbone Verge"
+layout = "normal"
+type_line = "Land"
+oracle_text = "{T}: Add {B}.\n{T}: Add {W}. Activate only if you control a Plains or a Swamp."
+keywords = []
+tags = []
+
+[[card]]
+name = "Palladium Myr"
+layout = "normal"
+type_line = "Artifact Creature — Myr"
+oracle_text = "{T}: Add {C}{C}."
+keywords = []
+tags = ["ramp"]
+
+[[card]]
+name = "Avacyn, Angel of Hope"
+layout = "normal"
+type_line = "Legendary Creature — Angel"
+oracle_text = "Flying, vigilance, indestructible\nOther permanents you control have indestructible."
+keywords = ["Flying", "Indestructible", "Vigilance"]
+tags = []
+
+[[card]]
+name = "Lion's Eye Diamond"
+layout = "normal"
+type_line = "Artifact"
+oracle_text = "Discard your hand, Sacrifice this artifact: Add three mana of any one color. Activate only as an instant."
+keywords = []
+tags = ["ramp"]
+
+[[card]]
+name = "Spelunking"
+layout = "normal"
+type_line = "Enchantment"
+oracle_text = "When this enchantment enters, draw a card, then you may put a land card from your hand onto the battlefield. If you put a Cave onto the battlefield this way, you gain 4 life.\nLands you control enter untapped."
+keywords = []
+tags = ["card_draw", "etb_trigger", "ramp", "lifegain"]
+
+[[card]]
+name = "Fire Diamond"
+layout = "normal"
+type_line = "Artifact"
+oracle_text = "This artifact enters tapped.\n{T}: Add {R}."
+keywords = []
+tags = ["ramp"]
+
+[[card]]
+name = "The Soul Stone"
+layout = "normal"
+type_line = "Legendary Artifact — Infinity Stone"
+oracle_text = "Indestructible\n{T}: Add {B}.\n{6}{B}, {T}, Exile a creature you control: Harness The Soul Stone. (Once harnessed, its ∞ ability is active.)\n∞ — At the beginning of your upkeep, return target creature card from your graveyard to the battlefield."
+keywords = ["Indestructible"]
+tags = ["ramp", "recursion"]
+
+[[card]]
+name = "Scoured Barrens"
+layout = "normal"
+type_line = "Land"
+oracle_text = "This land enters tapped.\nWhen this land enters, you gain 1 life.\n{T}: Add {W} or {B}."
+keywords = []
+tags = ["etb_trigger", "lifegain"]
+
+[[card]]
+name = "Eldritch Evolution"
+layout = "normal"
+type_line = "Sorcery"
+oracle_text = "As an additional cost to cast this spell, sacrifice a creature.\nSearch your library for a creature card with mana value X or less, where X is 2 plus the sacrificed creature's mana value. Put that card onto the battlefield, then shuffle. Exile Eldritch Evolution."
+keywords = []
+tags = []
