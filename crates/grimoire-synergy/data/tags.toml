@@ -1,0 +1,301 @@
+# Grimoire's mechanic tags (SYN-01) and enabler → payoff pairs (SYN-02).
+#
+# The tagger reads a card's Oracle text after two changes: reminder text in
+# parentheses is removed, and the card naming itself ("Krenko", "this
+# creature", "this artifact"…) is written as `~`.
+#
+# A card gets a tag when any `text` regex or `keywords` entry matches. A rule
+# with neither matches on its type conditions alone. `types` (any of) and
+# `not_types` (none of) then filter by type-line word, and any `unless` regex
+# that matches takes the tag away. Regexes use Rust `regex` syntax; `(?i)`
+# makes them case-insensitive.
+#
+# Creature-type tags (`type:elf`) and tribal payoffs (`tribal:elf`) are made
+# in code from the card data's list of creature types.
+#
+# The corpus in tests/corpus.toml says what each tag should mean; run
+# `cargo run -p grimoire-synergy --example tag_report` after changing a rule.
+
+# ---------- staples (counted by hints, suggested as categories) ----------
+
+[[tag]]
+id = "ramp"
+label = "Ramp"
+kind = "staple"
+reason = "ramps your mana"
+not_types = ["land"]
+text = [
+  # Tap abilities that add mana, including "Tap untapped Elves you control: Add…".
+  '''(?i)\{T\}(?:, [^:]*)?:[^.]*?\badd\b''',
+  '''(?i)\btap (?:an|one|two|three|four|five|x) untapped [^:]*:[^.]*?\badd\b''',
+  '''(?i)search your library for [^.]*\b(?:lands?|Forests?|Plains|Islands?|Swamps?|Mountains?) cards?[^.]*onto the battlefield''',
+  '''(?i)if it's a land card, put it onto the battlefield''',
+  '''(?i)play (?:an|one|two|three) additional lands?''',
+  '''(?i)(?:^|[.:•—\n]\s*|\byou |, |then |and |\bmay )create [^.]*?Treasure tokens?''',
+  '''(?i)\buntap (?:up to )?(?:two|three|four|five|x|all) lands''',
+]
+
+[[tag]]
+id = "card_draw"
+label = "Card draw"
+kind = "staple"
+reason = "draws cards"
+keywords = ["Investigate"]
+text = [
+  '''(?i)(?:^|[.:•—\n]\s*|\byou (?:may )?|\bthen |\band |, |target player |\bmay )draws? (?:up to )?(?:a|an|one|two|three|four|five|six|seven|x|that many|cards equal|\w+ additional)\b''',
+  '''(?i)put (?:that card|it|them|those cards|one pile) into your hand''',
+  '''(?i)exile the top (?:card|\w+ cards)(?: of [^.]*library)?(?: face down)?\.\s*(?:until [^,]*, )?you may (?:play|cast)''',
+  '''(?i)\bcast spells from the top of your library''',
+]
+unless = [
+  # Tutors and graveyard returns put a card into your hand without drawing.
+  '''(?i)search your library for [^.]*put (?:it|that card) into your hand''',
+  '''(?i)graveyard[^.]*put it into your hand''',
+]
+
+[[tag]]
+id = "removal"
+label = "Removal"
+kind = "staple"
+reason = "removes a threat"
+text = [
+  '''(?i)\b(?:destroy|exile) (?:up to (?:one|two) )?(?:another )?target (?:[\w,-]+ )*?(?:creature|artifact|enchantment|planeswalker|permanent|battle)s?\b''',
+  '''(?i)deals? (?:\d+|x|that much) damage to (?:any target|(?:another )?target (?:[\w,-]+ )*?(?:creature|planeswalker|permanent|battle))''',
+  '''(?i)\btarget creature (?:an opponent controls )?gets -\d+/-\d+''',
+  '''(?i)put (?:a|an|one|two|three|x) -1/-1 counters? on (?:up to one )?target creature''',
+  '''(?i)(?:target player|target opponent|each opponent|each other player) sacrifices (?:a|an|one|two) ''',
+  '''(?i)return (?:up to one )?target (?:[\w,-]+ )*?(?:creature|permanent|artifact|enchantment|planeswalker)s?[^.]*? to (?:its|their) owner's hand''',
+  '''(?i)owner of target [^.]*shuffles it into''',
+  '''(?i)gain control of target (?:[\w,-]+ )*?(?:creature|permanent|artifact)''',
+  '''(?i)fights (?:another )?target creature''',
+]
+unless = [
+  # Blink: the exiled card comes back right away or at end of turn.
+  '''(?i)target [^.]*you (?:control|own)[^.]*(?:,|\.)\s*(?:then )?return''',
+  '''(?i)exile (?:another )?target [^.]*\.\s*return (?:it|that card) to the battlefield''',
+]
+
+[[tag]]
+id = "board_wipe"
+label = "Board wipe"
+kind = "staple"
+reason = "wipes the board"
+text = [
+  '''(?i)\b(?:destroy|exile) all (?:other )?(?:nonland permanents|creatures|attacking creatures|nontoken creatures)''',
+  '''(?i)\b(?:all|each) creatures? gets? -''',
+  '''(?i)creatures your opponents control get -''',
+  '''(?i)deals? (?:\d+|x) damage to each creature''',
+  '''(?i)put (?:x|\d+) -1/-1 counters? on each creature''',
+  '''(?i)return all (?:creatures|nonland permanents)[^.]* to (?:their|its) owners?'? hands?''',
+  '''(?i)destroy each (?:artifact, )?creature''',
+  '''(?i)sacrifices all creatures''',
+  '''(?s)target (?:nonland permanent|creature)[^\n]*\nOverload''',
+]
+
+[[tag]]
+id = "counterspell"
+label = "Counterspell"
+kind = "staple"
+reason = "counters spells"
+text = ['''(?i)\bcounter target (?:[\w,-]+ )*?spell''']
+
+# ---------- mechanics (build themes) ----------
+
+[[tag]]
+id = "makes_tokens"
+label = "Makes tokens"
+kind = "mechanic"
+reason = "makes creature tokens"
+text = ['''(?i)(?:^|[.:•—\n]\s*|\byou |, |then |and |\bmay )create [^.]*?creature tokens?''']
+
+[[tag]]
+id = "makes_artifact_tokens"
+label = "Makes artifact tokens"
+kind = "mechanic"
+reason = "makes artifact tokens"
+keywords = ["Investigate"]
+text = ['''(?i)(?:^|[.:•—\n]\s*|\byou |, |then |and |\bmay )create [^.]*?(?:Treasure|Clue|Food|Blood|Map|Powerstone|Gold|Incubator|Junk|Shard|artifact creature) tokens?''']
+
+[[tag]]
+id = "sacrifice_outlet"
+label = "Sacrifice outlet"
+kind = "mechanic"
+reason = "sacrifices at will"
+text = ['''(?i)(?:^|[\n•]|, )sacrifice (?:a|an|another|two|three|four|five|x|one or more) (?:other )?(?:nontoken )?[a-z]+s?[^:.]*:''']
+
+[[tag]]
+id = "death_matters"
+label = "Cares about creatures dying"
+kind = "mechanic"
+reason = "pays off creatures dying"
+text = [
+  '''(?i)whenever (?:a|an|another|one or more|~ or another) (?:other )?(?:nontoken )?creatures?(?: or planeswalkers?)? (?:you control |an opponent controls |your opponents control )?dies''',
+  '''(?i)whenever equipped creature dies''',
+  '''(?i)\ba creature dying\b''',
+  '''(?i)\ba creature died this turn''',
+]
+
+[[tag]]
+id = "etb_trigger"
+label = "ETB trigger"
+kind = "mechanic"
+reason = "does something when it enters"
+text = ['''(?i)\bwhen(?:ever)? ~ (?:enters|or another [^,]* enters)''']
+
+[[tag]]
+id = "blink"
+label = "Blink"
+kind = "mechanic"
+reason = "blinks your permanents"
+text = [
+  '''(?i)exile (?:up to (?:one|two) )?(?:another |any number of |two )?(?:other )?target [^.]*?you (?:control|own)[^.]*?(?:,|\.)\s*(?:then )?return (?:it|that card|those cards|them|the exiled card) to the battlefield''',
+  '''(?i)exile (?:another )?target [^.]*\.\s*return (?:it|that card) to the battlefield''',
+]
+
+[[tag]]
+id = "plus_one_counters"
+label = "+1/+1 counters"
+kind = "mechanic"
+reason = "uses +1/+1 counters"
+text = [
+  '''\+1/\+1 counters?''',
+  '''(?i)would (?:be )?put (?:one or more )?counters?|counters would be put''',
+]
+
+[[tag]]
+id = "proliferate"
+label = "Proliferate"
+kind = "mechanic"
+reason = "proliferates"
+keywords = ["Proliferate"]
+text = ['''(?i)\bproliferate\b''']
+
+[[tag]]
+id = "recursion"
+label = "Graveyard recursion"
+kind = "mechanic"
+reason = "gets cards back from your graveyard"
+text = [
+  '''(?i)return (?:up to (?:one|two|three) )?(?:target |all |another target )?(?:[\w,-]+ )*?cards?[^.]*? from your graveyard to (?:your hand|the battlefield)''',
+  '''(?i)put target [^.]*cards? from (?:a|your) graveyard''',
+  '''(?i)target [^.]*?cards? in your graveyard''',
+  '''(?i)enchant creature card in a graveyard''',
+  '''(?i)(?:play|cast) [^.]*from your graveyard''',
+]
+unless = ['''(?i)cast ~ from your graveyard''']
+
+[[tag]]
+id = "self_mill"
+label = "Self-mill"
+kind = "mechanic"
+reason = "fills your graveyard"
+keywords = ["Dredge"]
+text = [
+  '''(?i)(?:^|[.:•—\n]\s*|, |then |and |\byou )mill (?:a|one|two|three|four|five|six|x|\w+) cards?''',
+  '''(?i)the rest into your graveyard''',
+  '''(?i)search your library for [^.]*put (?:them|it|that card) into your graveyard''',
+  '''(?i)put the top (?:\w+ )?cards? of your library into your graveyard''',
+]
+
+[[tag]]
+id = "lifegain"
+label = "Lifegain"
+kind = "mechanic"
+reason = "gains life"
+keywords = ["Lifelink"]
+text = [
+  '''(?i)(?:^|[.:,•—\n]\s*|\band |\bthen |\bmay )you gain (?:\d+|x|that much|life equal)''',
+  '''(?i)(?:gains?|have|has) [^.]*lifelink''',
+]
+
+[[tag]]
+id = "lifegain_payoff"
+label = "Cares about lifegain"
+kind = "mechanic"
+reason = "pays off gaining life"
+text = ['''(?i)whenever you gain life|if you would gain life|life you(?:'ve)? gained|you gained life|at least \d+ life more than your starting''']
+
+[[tag]]
+id = "artifacts_matter"
+label = "Artifacts matter"
+kind = "mechanic"
+reason = "rewards artifacts"
+keywords = ["Affinity", "Improvise", "Metalcraft"]
+text = [
+  '''(?i)\bartifact spells?\b''',
+  '''(?i)(?:for each|number of|untapped) artifacts? (?:and [a-z]+ )?you control''',
+  '''(?i)\bartifacts you control\b''',
+  '''(?i)sacrifice (?:a|an|two|another|one or more) (?:nontoken )?artifacts?[^.:]*:''',
+  '''Treasures you control''',
+]
+
+[[tag]]
+id = "spells_matter"
+label = "Spells matter"
+kind = "mechanic"
+reason = "rewards casting instants and sorceries"
+keywords = ["Prowess", "Magecraft"]
+text = ['''(?i)whenever you cast (?:an? |your first )?(?:instant or sorcery|noncreature|instant|sorcery) spell|instant and sorcery spells you cast|instant or sorcery spells? you cast''']
+
+# ---------- roles (from the type line; not shown on their own) ----------
+
+[[tag]]
+id = "artifact"
+label = "Artifact"
+kind = "role"
+reason = "is an artifact"
+types = ["artifact"]
+
+[[tag]]
+id = "instant_sorcery"
+label = "Instant or sorcery"
+kind = "role"
+reason = "is an instant or sorcery"
+types = ["instant", "sorcery"]
+
+# ---------- pairs ----------
+
+[[pair]]
+enablers = ["makes_tokens"]
+payoffs = ["sacrifice_outlet"]
+theme = "Tokens + sacrifice"
+
+[[pair]]
+enablers = ["makes_tokens", "sacrifice_outlet"]
+payoffs = ["death_matters"]
+theme = "Aristocrats"
+
+[[pair]]
+enablers = ["lifegain"]
+payoffs = ["lifegain_payoff"]
+theme = "Lifegain"
+
+[[pair]]
+enablers = ["self_mill"]
+payoffs = ["recursion"]
+theme = "Graveyard"
+
+[[pair]]
+enablers = ["etb_trigger"]
+payoffs = ["blink"]
+theme = "Blink"
+
+[[pair]]
+enablers = ["plus_one_counters"]
+payoffs = ["proliferate"]
+theme = "+1/+1 counters"
+
+[[pair]]
+enablers = ["artifact", "makes_artifact_tokens"]
+payoffs = ["artifacts_matter"]
+theme = "Artifacts"
+
+[[pair]]
+enablers = ["instant_sorcery"]
+payoffs = ["spells_matter"]
+theme = "Spells"
+
+[[pair]]
+enablers = ["type:*"]
+payoffs = ["tribal:*"]
+theme = "Tribal"

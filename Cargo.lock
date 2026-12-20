@@ -1567,6 +1567,12 @@ dependencies = [
 [[package]]
 name = "grimoire-synergy"
 version = "0.1.0"
+dependencies = [
+ "regex",
+ "serde",
+ "thiserror 2.0.21",
+ "toml",
+]
 
 [[package]]
 name = "gtk"

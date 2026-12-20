@@ -1188,7 +1188,7 @@ layout = "normal"
 type_line = "Creature — Elemental"
 oracle_text = "When this creature enters, create a 0/1 green Plant creature token for each land you control.\nLandfall — Whenever a land you control enters, you may put a +1/+1 counter on each Plant creature you control."
 keywords = ["Landfall"]
-tags = ["makes_tokens", "etb_trigger", "plus_one_counters"]
+tags = ["makes_tokens", "etb_trigger", "plus_one_counters", "tribal:plant"]
 
 [[card]]
 name = "Bitterblossom"
@@ -1532,7 +1532,7 @@ layout = "normal"
 type_line = "Creature — Horror"
 oracle_text = "When this creature enters, create a 0/1 white Goat creature token.\nSacrifice another creature: Scry 1.\nEscape—{3}{B}{B}, Exile four other cards from your graveyard. (You may cast this card from your graveyard for its escape cost.)\nThis creature escapes with two +1/+1 counters on it."
 keywords = ["Escape", "Scry"]
-tags = ["sacrifice_outlet", "makes_tokens", "etb_trigger"]
+tags = ["sacrifice_outlet", "makes_tokens", "etb_trigger", "plus_one_counters"]
 
 [[card]]
 name = "Spawning Pit"
