@@ -698,6 +698,9 @@
     display: grid;
     gap: 0.5rem;
     align-content: start;
+    /* Rows keep their natural height when the pane scrolls; otherwise the
+       card image (sized by aspect-ratio) collapses under the content below. */
+    grid-auto-rows: max-content;
   }
   .detail h2 {
     margin: 0.25rem 0 0;
