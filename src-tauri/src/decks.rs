@@ -13,7 +13,7 @@ use grimoire_core::deck::{
     CardMap, Deck, DeckEdit, DeckFormat, DeckSize, DeckStats, Entry, History, PrimaryType, Problem,
     Zone, primary_type, validate,
 };
-use grimoire_core::{ColorSet, markdown};
+use grimoire_core::{ColorSet, GuidanceLevel, markdown};
 use grimoire_db::card::PrintingInfo;
 use grimoire_db::{CardDb, DbError, UserDb};
 use grimoire_images::{ImageKey, ImageSize};
@@ -22,6 +22,7 @@ use tauri::{AppHandle, Manager, State};
 
 use crate::error::{AppError, CmdResult};
 use crate::state::AppState;
+use crate::synergy::{self, HintView};
 
 /// Image cache pin owner for cards in decks (IMG-04).
 const PIN_OWNER: &str = "decks";
@@ -128,6 +129,9 @@ pub struct EntryView {
     pub printing: Option<PrintingView>,
     /// Some problem names this card.
     pub flagged: bool,
+    /// Category ideas from the card's staple tags: "Ramp", "Removal"
+    /// (DECK-05). Offered in the entry editor, never applied by themselves.
+    pub suggested_tags: Vec<String>,
 }
 
 #[derive(Debug, Clone, Serialize, specta::Type)]
@@ -150,6 +154,16 @@ pub struct DeckView {
     pub prices_as_of: Option<String>,
     /// Tags used in any deck, most used first (DECK-05 suggestions).
     pub tag_suggestions: Vec<String>,
+    /// Deck hints for the Stats tab (HELP-02); empty at guidance level Off.
+    pub hints: Vec<HintView>,
+}
+
+/// What hints depend on besides the deck.
+#[derive(Debug, Clone, Default)]
+pub struct Guidance {
+    pub level: GuidanceLevel,
+    /// Hint ids dismissed for this deck.
+    pub dismissed: Vec<String>,
 }
 
 /// Where quick-add puts a card when the line doesn't say.
@@ -228,11 +242,13 @@ fn build_view(
     view: String,
     card_db: Option<&CardDb>,
     tag_suggestions: Vec<String>,
+    guidance: &Guidance,
 ) -> Result<DeckView, DbError> {
     let cards: CardMap = match card_db {
         Some(db) => db.card_facts(deck.oracle_ids())?,
         None => CardMap::new(),
     };
+    let card_tags = synergy::deck_tags(deck, card_db);
     let problems = validate(deck, &cards);
     let flagged: HashSet<&str> = problems
         .iter()
@@ -259,12 +275,11 @@ fn build_view(
             }
             None => None,
         };
-        entries.push(entry_view(
-            e,
-            display,
-            printing,
-            flagged.contains(e.oracle_id.as_str()),
-        ));
+        let mut view = entry_view(e, display, printing, flagged.contains(e.oracle_id.as_str()));
+        if let Some(tags) = card_tags.get(&e.oracle_id) {
+            view.suggested_tags = synergy::staple_labels(tags);
+        }
+        entries.push(view);
     }
 
     let price_of = |e: &Entry| {
@@ -274,6 +289,13 @@ fn build_view(
             .and_then(|p| p.price_usd)
     };
     let stats = DeckStats::compute(deck, &cards, price_of);
+    let hints = synergy::deck_hints(
+        deck,
+        &stats,
+        &card_tags,
+        guidance.level,
+        &guidance.dismissed,
+    );
 
     let commanders: Vec<_> = deck
         .zone(Zone::Commander)
@@ -305,6 +327,7 @@ fn build_view(
         view,
         prices_as_of,
         tag_suggestions,
+        hints,
     })
 }
 
@@ -355,7 +378,19 @@ fn entry_view(
         layout: d.layout,
         printing: printing.map(PrintingView::from),
         flagged,
+        suggested_tags: Vec::new(),
     }
+}
+
+/// The deck as it is now: the open copy if there is one, else the stored one.
+pub(crate) fn deck_snapshot(state: &AppState, open: &OpenDecks, id: i64) -> CmdResult<Deck> {
+    if let Some(d) = open.0.lock().map_err(|_| lock_err())?.get(&id) {
+        return Ok(d.deck.clone());
+    }
+    with_user_db(state, "The deck could not be loaded.", |db| {
+        db.load_deck(id)
+    })
+    .map(|s| s.deck)
 }
 
 /// Runs `f` on the open deck (loading it first), then saves and returns the view.
@@ -381,7 +416,7 @@ pub(crate) fn with_deck(
     };
     let before = open_deck.deck.clone();
     f(open_deck)?;
-    let (view_prefs, tags) = {
+    let (view_prefs, tags, guidance) = {
         let user = state.user_db.lock().map_err(|_| lock_err())?;
         if open_deck.deck != before
             && let Err(err) = user.save_deck(id, &open_deck.deck)
@@ -394,7 +429,11 @@ pub(crate) fn with_deck(
             .load_deck(id)
             .map_err(|e| db_error("The deck could not be loaded.", e))?;
         let tags = user.used_tags().unwrap_or_default();
-        (stored.view, tags)
+        let guidance = Guidance {
+            level: user.settings().guidance_level,
+            dismissed: user.dismissed(id, synergy::HINT).unwrap_or_default(),
+        };
+        (stored.view, tags, guidance)
     };
     let card_db = state.card_db.lock().map_err(|_| lock_err())?;
     build_view(
@@ -404,6 +443,7 @@ pub(crate) fn with_deck(
         view_prefs,
         card_db.as_ref(),
         tags,
+        &guidance,
     )
     .map_err(|e| AppError::new("The deck could not be shown.", e))
 }
@@ -738,7 +778,16 @@ mod tests {
         let mut e = Entry::new(Zone::Main, "o-1", "Llanowar Elves", 2);
         e.note = "**best**".into();
         deck.entries.push(e);
-        let view = build_view(7, &deck, &History::default(), "{}".into(), None, vec![]).unwrap();
+        let view = build_view(
+            7,
+            &deck,
+            &History::default(),
+            "{}".into(),
+            None,
+            vec![],
+            &Guidance::default(),
+        )
+        .unwrap();
         assert_eq!(view.id, 7);
         assert_eq!(view.entries.len(), 1);
         let entry = &view.entries[0];
