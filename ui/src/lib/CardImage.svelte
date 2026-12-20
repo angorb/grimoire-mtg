@@ -2,7 +2,7 @@
   // One observer for every card image: images more than about a screen
   // away are dropped, so a long scroll doesn't keep every decoded picture in
   // memory (NFR-03). They come back from the disk cache when scrolled near.
-  const watchers = new Map<Element, (near: boolean) => void>();
+  const watchers = new WeakMap<Element, (near: boolean) => void>();
   let observer: IntersectionObserver | null = null;
 
   function watch(el: Element, onchange: (near: boolean) => void): () => void {
