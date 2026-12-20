@@ -417,6 +417,8 @@
   .deck {
     position: relative;
     display: grid;
+    /* Long content (printing names, problem text) wraps instead of widening the panel. */
+    grid-template-columns: minmax(0, 1fr);
     gap: 0.6rem;
     align-content: start;
   }

@@ -115,6 +115,7 @@
 <style>
   .editor {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: 0.5rem;
     padding: 0.6rem 0.75rem;
     margin: 0.2rem 0 0.5rem;
@@ -124,6 +125,7 @@
   }
   label {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: 0.15rem;
     font-size: 0.85rem;
   }
@@ -138,6 +140,7 @@
     background: var(--bg);
     color: var(--text);
     max-width: 100%;
+    min-width: 0;
   }
   textarea {
     resize: vertical;
