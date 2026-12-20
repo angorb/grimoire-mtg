@@ -26,6 +26,7 @@ pub enum FacetKind {
     Set,
     Format,
     Keyword,
+    Tag,
     Price,
 }
 
@@ -218,6 +219,7 @@ pub fn compute(m: &Matches<'_>, query: Option<&Node>) -> Vec<FacetGroup> {
     let mut types = vec![0u32; index.types.names.len()];
     let mut subtypes = vec![0u32; index.subtypes.names.len()];
     let mut keywords = vec![0u32; index.keywords.names.len()];
+    let mut tags = vec![0u32; index.tags.names.len()];
     let mut mv = [0u32; MV_BUCKETS];
     let mut formats = [0u32; Format::ALL.len()];
 
@@ -247,6 +249,9 @@ pub fn compute(m: &Matches<'_>, query: Option<&Node>) -> Vec<FacetGroup> {
         }
         for &k in &card.keywords {
             keywords[usize::from(k)] += 1;
+        }
+        for &t in &card.tags {
+            tags[usize::from(t)] += 1;
         }
         mv[mv_bucket(card.cmc)] += 1;
         for (i, slot) in formats.iter_mut().enumerate() {
@@ -411,6 +416,19 @@ pub fn compute(m: &Matches<'_>, query: Option<&Node>) -> Vec<FacetGroup> {
                         format!("kw:{}", quote_value(&name.to_lowercase())),
                         n,
                     )
+                })
+                .collect()),
+        },
+        FacetGroup {
+            kind: FacetKind::Tag,
+            values: top(index
+                .tags
+                .names
+                .iter()
+                .zip(&index.tag_labels)
+                .zip(&tags)
+                .map(|((tag, label), &n)| {
+                    value(tag.clone(), label, format!("tag:{}", quote_value(tag)), n)
                 })
                 .collect()),
         },

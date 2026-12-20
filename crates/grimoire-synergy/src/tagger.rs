@@ -150,6 +150,31 @@ fn creature_types(type_line: &str) -> Vec<String> {
     out
 }
 
+/// Every creature type used in the card data: subtypes on creature and
+/// kindred faces, minus words that are also subtypes of other card types
+/// (Forest on Dryad Arbor, Treasure on artifact creatures…). Sorted.
+pub fn creature_type_list<'a>(type_lines: impl IntoIterator<Item = &'a str>) -> Vec<String> {
+    let mut creature: BTreeSet<String> = BTreeSet::new();
+    let mut other: BTreeSet<String> = BTreeSet::new();
+    for line in type_lines {
+        for face in line.split("//") {
+            let Some((types, subtypes)) = face.split_once('—') else {
+                continue;
+            };
+            let is_creature = types
+                .split_whitespace()
+                .any(|w| matches!(w, "Creature" | "Kindred" | "Tribal"));
+            let target = if is_creature {
+                &mut creature
+            } else {
+                &mut other
+            };
+            target.extend(subtypes.split_whitespace().map(str::to_owned));
+        }
+    }
+    creature.difference(&other).cloned().collect()
+}
+
 impl Tagger {
     /// Compiles a rule set. `creature_types` lists every creature type in the
     /// card data ("Elf", "Goblin"…), for tribal payoffs.
@@ -289,6 +314,18 @@ impl Tagger {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn creature_type_list_leaves_out_other_subtypes() {
+        let list = creature_type_list([
+            "Land Creature — Forest Dryad",
+            "Land — Forest",
+            "Artifact Creature — Treasure",
+            "Artifact — Treasure",
+            "Creature — Elf Druid",
+        ]);
+        assert_eq!(list, ["Druid", "Dryad", "Elf"]);
+    }
 
     #[test]
     fn plurals() {

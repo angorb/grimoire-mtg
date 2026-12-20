@@ -49,6 +49,8 @@ pub enum IngestError {
     Cancelled,
     #[error("the bulk file contained no cards")]
     Empty,
+    #[error("the tagging rules are broken: {0}")]
+    Rules(#[from] grimoire_synergy::RuleError),
 }
 
 /// Failure inside the per-record callback.
@@ -131,7 +133,7 @@ pub fn ingest_files(
     cancel: &CancelFlag,
 ) -> Result<DataProvenance, IngestError> {
     let started = std::time::Instant::now();
-    let builder = store.begin_build()?;
+    let mut builder = store.begin_build()?;
 
     if let Some(path) = files.sets {
         progress(IngestProgress {
@@ -192,6 +194,7 @@ pub fn ingest_files(
         bytes_read: total,
         bytes_total: total,
     });
+    tag_build(&mut builder)?;
     let built = builder.finish(DataProvenance {
         bulk_type: meta.bulk_type.clone(),
         updated_at: meta.updated_at,
@@ -247,6 +250,41 @@ fn open_counted(path: &Path) -> Result<(CountedFile, u64), IngestError> {
 }
 
 /// Loads a `/sets` response.
+/// Derives mechanic tags for every card (SYN-01) before the build is
+/// finished, so a new card file is never live without them.
+fn tag_build(builder: &mut CardDbBuilder) -> Result<(), IngestError> {
+    builder.build_indexes()?;
+    let (cards, type_lines) = builder.tag_inputs()?;
+    let started = std::time::Instant::now();
+    let tagged = grimoire_synergy::tag_cards(
+        cards.into_iter().map(|c| {
+            (
+                c.card_id,
+                grimoire_synergy::CardText {
+                    name: c.name,
+                    layout: c.layout,
+                    type_line: c.type_line,
+                    oracle_text: c.text,
+                    keywords: c.keywords,
+                },
+            )
+        }),
+        &type_lines,
+    )?;
+    let info: Vec<(&str, &str, &str)> = tagged
+        .info
+        .iter()
+        .map(|i| (i.tag.as_str(), i.label.as_str(), i.kind))
+        .collect();
+    builder.store_tags(&tagged.cards, &info, &tagged.rules)?;
+    tracing::info!(
+        cards = tagged.cards.len(),
+        ms = started.elapsed().as_millis() as u64,
+        "cards tagged"
+    );
+    Ok(())
+}
+
 pub fn load_sets(builder: &CardDbBuilder, json: &[u8]) -> Result<usize, IngestError> {
     let list: SetList<'_> = serde_json::from_slice(json).map_err(IngestError::Sets)?;
     for s in &list.data {

@@ -18,6 +18,7 @@ grimoire-db = { path = "crates/grimoire-db" }
 grimoire-images = { path = "crates/grimoire-images" }
 grimoire-scryfall = { path = "crates/grimoire-scryfall" }
 grimoire-search = { path = "crates/grimoire-search" }
+grimoire-synergy = { path = "crates/grimoire-synergy" }
 
 anyhow = "1"
 csv = "1.4"

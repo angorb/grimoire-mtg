@@ -720,3 +720,33 @@ fn image_and_symbol_urls() {
     let set: String = one(&db, "SELECT set_code FROM printings LIMIT 1", []);
     assert!(set_icon_url(&db, &set).unwrap().is_some());
 }
+
+#[test]
+fn cards_are_tagged_at_ingest() {
+    let tmp = tempfile::tempdir().unwrap();
+    let store = CardStore::new(tmp.path()).unwrap();
+    ingest_fixture(&store);
+    let db = open(&store);
+    let tags = |name: &str| {
+        let id: String = one(&db, "SELECT oracle_id FROM cards WHERE name = ?1", [name]);
+        db.card_tags(&id).unwrap()
+    };
+    let has = |name: &str, tag: &str| tags(name).iter().any(|t| t == tag);
+    assert!(has("Sol Ring", "ramp"));
+    assert!(has("Sol Ring", "artifact"));
+    assert!(has("Viscera Seer", "sacrifice_outlet"));
+    assert!(has("Thrasios, Triton Hero", "ramp"));
+    assert!(has("Thrasios, Triton Hero", "card_draw"));
+    assert!(has("Thrasios, Triton Hero", "type:merfolk"));
+    assert!(has("Krenko, Mob Boss", "tribal:goblin"));
+    assert!(has("Krenko, Mob Boss", "makes_tokens"));
+    assert!(has("Blood Artist", "death_matters"));
+    assert!(has("Cyclonic Rift", "board_wipe"));
+    assert!(has("Counterspell", "counterspell"));
+    assert!(!has("Lightning Bolt", "ramp"));
+    // The rules used are recorded, so a changed rule set is noticed.
+    assert_eq!(
+        db.meta("tag_rules").unwrap().as_deref(),
+        Some(grimoire_synergy::fingerprint(grimoire_synergy::BUNDLED_RULES).as_str())
+    );
+}

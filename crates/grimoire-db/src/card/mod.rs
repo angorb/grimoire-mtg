@@ -12,7 +12,7 @@ mod schema;
 mod store;
 
 pub use builder::{
-    BuiltDb, CardDbBuilder, NewCard, NewFace, NewPrinting, NewRuling, NewSet, NewSymbol,
+    BuiltDb, CardDbBuilder, NewCard, NewFace, NewPrinting, NewRuling, NewSet, NewSymbol, TagInput,
 };
 pub use lookup::{CardDisplay, CardName, NamedCard, PrintingInfo, image_face_count};
 pub use raw::RAW_ENCODING;

@@ -208,6 +208,8 @@ pub enum Filter {
     Set(String),
     Legal(Format, LegalStatus),
     Keyword(String),
+    /// A Grimoire mechanic tag (SYN-01), normalized to its id.
+    Tag(String),
     Artist(String),
     Is(IsKind),
     Usd(Cmp, f64),
@@ -287,10 +289,21 @@ pub const KEYS: &[(&str, &[&str])] = &[
     ("f", &["format", "legal"]),
     ("banned", &[]),
     ("kw", &["keyword"]),
+    ("tag", &[]),
     ("a", &["artist"]),
     ("is", &[]),
     ("usd", &[]),
 ];
+
+/// A tag id from what was typed: `Card draw` and `card-draw` are `card_draw`.
+fn tag_id(value: &str) -> String {
+    value
+        .trim()
+        .to_lowercase()
+        .chars()
+        .map(|c| if c == ' ' || c == '-' { '_' } else { c })
+        .collect()
+}
 
 /// Canonical name of a key (case-insensitive), or `None` if unknown.
 pub fn canonical_key(key: &str) -> Option<&'static str> {
@@ -464,6 +477,7 @@ impl Compiler {
             "o" => text_op(self).then(|| wrap(Filter::Oracle(value.to_owned()))),
             "a" => text_op(self).then(|| wrap(Filter::Artist(value.to_owned()))),
             "kw" => text_op(self).then(|| wrap(Filter::Keyword(value.to_owned()))),
+            "tag" => text_op(self).then(|| wrap(Filter::Tag(tag_id(value)))),
             "s" => text_op(self).then(|| wrap(Filter::Set(value.to_ascii_lowercase()))),
             "c" | "id" => {
                 let field = if canonical == "c" {
@@ -630,6 +644,13 @@ mod tests {
             ("oracle:draw", Filter::Oracle("draw".into())),
             ("kw:flying", Filter::Keyword("flying".into())),
             ("keyword:flying", Filter::Keyword("flying".into())),
+            ("tag:ramp", Filter::Tag("ramp".into())),
+            ("tag:\"Card draw\"", Filter::Tag("card_draw".into())),
+            (
+                "tag:plus-one-counters",
+                Filter::Tag("plus_one_counters".into()),
+            ),
+            ("tag:tribal:Elf", Filter::Tag("tribal:elf".into())),
             ("a:\"rebecca guay\"", Filter::Artist("rebecca guay".into())),
             ("artist:guay", Filter::Artist("guay".into())),
             ("s:MH3", Filter::Set("mh3".into())),

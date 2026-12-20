@@ -265,6 +265,16 @@ impl CardDb {
         Ok(stmt.query_row([oracle_id], |r| r.get(0)).optional()?)
     }
 
+    /// A card's mechanic tags (SYN-01), sorted.
+    pub fn card_tags(&self, oracle_id: &str) -> Result<Vec<String>, DbError> {
+        let mut stmt = self.conn().prepare_cached(
+            "SELECT t.tag FROM card_tags t JOIN cards c ON c.id = t.card_id
+             WHERE c.oracle_id = ?1 ORDER BY t.tag",
+        )?;
+        let rows = stmt.query_map([oracle_id], |r| r.get(0))?;
+        Ok(rows.collect::<Result<_, _>>()?)
+    }
+
     /// Every card name and face name, for loose and fuzzy name matching
     /// during import (IO-08).
     pub fn card_names(&self) -> Result<Vec<CardName>, DbError> {

@@ -576,7 +576,7 @@ export type FacetGroup = {
 };
 
 /**  The facet groups, in panel order. */
-export type FacetKind = "color" | "identity" | "type" | "subtype" | "mana_value" | "rarity" | "set" | "format" | "keyword" | "price";
+export type FacetKind = "color" | "identity" | "type" | "subtype" | "mana_value" | "rarity" | "set" | "format" | "keyword" | "tag" | "price";
 
 export type FacetValue = {
 	/**  Short machine value (`W`, `creature`, `mh3`…), e.g. for icons. */
