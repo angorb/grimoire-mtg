@@ -100,7 +100,10 @@
 
   const summary = $derived.by(() => {
     if (!view) return "";
-    const parts = [`${formatCount(view.cards)} cards`, `${formatCount(view.real)} real`];
+    const parts = [
+      `${formatCount(view.cards)} ${view.cards === 1 ? "card" : "cards"}`,
+      `${formatCount(view.real)} real`,
+    ];
     if (view.proxy)
       parts.push(`${formatCount(view.proxy)} ${view.proxy === 1 ? "proxy" : "proxies"}`);
     return parts.join(" · ");
@@ -181,7 +184,8 @@
           autocomplete="off"
         />
         <span class="muted">
-          {formatCount(view.rows.length)} of {formatCount(view.lines)} lines
+          {formatCount(view.rows.length)} of {formatCount(view.lines)}
+          {view.lines === 1 ? "line" : "lines"}
         </span>
       </div>
       {#each view.problems as p (p.start)}

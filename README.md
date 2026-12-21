@@ -30,7 +30,7 @@ On first launch Grimoire downloads Scryfall's card data (about 60 MB) once; afte
 | `crates/grimoire-db` | SQLite schema, migrations, queries, FTS |
 | `crates/grimoire-search` | Query parser, SQL generation, facets |
 | `crates/grimoire-synergy` | Tag rules and synergy suggestions |
-| `crates/grimoire-formats` | Deck list import/export |
+| `crates/grimoire-formats` | Deck list and library import/export |
 | `crates/grimoire-images` | Image cache |
 | `src-tauri/` | Tauri app (thin glue) |
 | `ui/` | Svelte 5 + TypeScript frontend |

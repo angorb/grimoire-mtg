@@ -25,7 +25,12 @@
 </script>
 
 {#if own.coverage !== "basic"}
-  <span class={["own", `own-${own.coverage}`, { compact }]} title={details} aria-label={details}>
+  <span
+    class={["own", `own-${own.coverage}`, { compact }]}
+    role="img"
+    title={details}
+    aria-label={details}
+  >
     <span aria-hidden="true">{mark.icon}</span>{#if !compact}<span class="word" aria-hidden="true">
         {word}
       </span>{/if}{#if own.other_decks.length && !compact}<span class="also" aria-hidden="true">
