@@ -72,3 +72,4 @@ Small decisions not covered by `requirements.md` §13. One line each: date, deci
 | 2026-12-20 | Grid thumbnails use the `image` crate with only JPEG and PNG, added only if the spike shows a real memory drop. | Small footprint; resized locally so no extra Scryfall traffic. |
 | 2026-12-20 | The library is one `library_items` table in `user.sqlite`: real or proxy, finish, quantity, optional printing, language and condition, and a note. | Kept apart from card data so a new download never touches it; location can come later. |
 | 2026-12-20 | Library search keys `is:owned`, `is:proxy`, `is:missing`, `own>=N`; collection CSV formats: generic, Moxfield, Archidekt, ManaBox. | User's choice at M7 planning. |
+| 2026-12-20 | Library added to the spec as LIB-01..08 (P1, §8.1); DECK-13 marked covered; M7 row added to §14. | Keeps requirements.md the source of truth. |
