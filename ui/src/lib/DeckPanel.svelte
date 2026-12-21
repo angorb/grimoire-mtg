@@ -20,9 +20,11 @@
     entryCard,
     GROUP_LABELS,
     library,
+    STACK_SIZE_LABELS,
     ZONE_LABELS,
     type EntrySort,
     type Grouping,
+    type StackSize,
   } from "./deck.svelte";
   import { groupEntries, inZone } from "./deckGroups";
   import { exporter } from "./exporter.svelte";
@@ -80,6 +82,22 @@
   let description = $state("");
   let editingDescription = $state(false);
   let preview = $state<EntryView | null>(null);
+  let panelEl = $state<HTMLElement | null>(null);
+  /** Distance from the window's right edge to the deck pane's left edge (px). */
+  let previewRight = $state(0);
+  // Large stacks are readable as they are, so they need no preview.
+  const previewShown = $derived(
+    tab === "cards" && (deck.prefs.layout === "list" || deck.prefs.stackSize !== "large"),
+  );
+
+  /** Stacks layout: the preview goes beside the deck, not over its cards. */
+  function previewBeside(e: EntryView) {
+    const pane = panelEl?.parentElement ?? panelEl;
+    if (pane) {
+      previewRight = document.documentElement.clientWidth - pane.getBoundingClientRect().left;
+    }
+    preview = e;
+  }
   let dropZone = $state<Zone | null>(null);
 
   const hasCommander = $derived(
@@ -141,20 +159,32 @@
     document.getElementById("stack-editor")?.scrollIntoView({ block: "nearest" });
   }
 
-  // Rows change when the panel is resized: measure again.
   let stacksEl = $state<HTMLElement | null>(null); // the tab panel
+
+  /** Puts the open editor after its card's row again when the rows changed. */
+  async function remeasureRow() {
+    if (!expanded) return;
+    const key = expanded;
+    rowEnd = null;
+    await tick();
+    const card = stacksEl?.querySelector<HTMLElement>(`.stacked[data-key="${CSS.escape(key)}"]`);
+    if (card) measureRow(card);
+  }
+
+  function setStackSize(stackSize: StackSize) {
+    void deck.savePrefs({ stackSize });
+    void remeasureRow();
+  }
+
+  // Rows change when the panel is resized: measure again.
   $effect(() => {
     const el = stacksEl;
     if (!el || deck.prefs.layout !== "stacks") return;
     let width = el.clientWidth;
-    const observer = new ResizeObserver(async () => {
+    const observer = new ResizeObserver(() => {
       if (el.clientWidth === width || !expanded) return;
       width = el.clientWidth;
-      const key = expanded;
-      rowEnd = null;
-      await tick();
-      const card = el.querySelector<HTMLElement>(`.stacked[data-key="${CSS.escape(key)}"]`);
-      if (card) measureRow(card);
+      void remeasureRow();
     });
     observer.observe(el);
     return () => observer.disconnect();
@@ -231,6 +261,7 @@
 </script>
 
 <section
+  bind:this={panelEl}
   class="deck"
   aria-label="Deck"
   ondragover={(e) => onDragOver(e, "main")}
@@ -384,6 +415,18 @@
             Stacks
           </button>
         </div>
+        {#if deck.prefs.layout === "stacks"}
+          <div class="segmented" role="group" aria-label="Card size">
+            {#each Object.entries(STACK_SIZE_LABELS) as [size, label] (size)}
+              <button
+                aria-pressed={deck.prefs.stackSize === size}
+                onclick={() => setStackSize(size as StackSize)}
+              >
+                {label}
+              </button>
+            {/each}
+          </div>
+        {/if}
       </div>
 
       {#if view.entries.length === 0}
@@ -422,7 +465,7 @@
               <h4>{g.label} <span class="count">{g.count}</span></h4>
             {/if}
             {#if deck.prefs.layout === "stacks"}
-              <div class="stack">
+              <div class={["stack", deck.prefs.stackSize]}>
                 {#each g.entries as e (entryKey(e))}
                   <button
                     class={["stacked", { flagged: e.flagged }]}
@@ -430,8 +473,15 @@
                     title={e.note ? `${e.name}: ${e.note}` : e.name}
                     aria-expanded={expanded === entryKey(e)}
                     onclick={(ev) => toggleStacked(e, ev.currentTarget)}
+                    onmouseenter={() => previewBeside(e)}
+                    onmouseleave={() => (preview = null)}
+                    onfocus={() => previewBeside(e)}
+                    onblur={() => (preview = null)}
                   >
-                    <CardImage card={entryCard(e)} size="thumb" />
+                    <CardImage
+                      card={entryCard(e)}
+                      size={deck.prefs.stackSize === "large" ? "normal" : "thumb"}
+                    />
                     {#if e.quantity > 1}<span class="qty-badge">×{e.quantity}</span>{/if}
                     {#if e.ownership}<span class="own-badge">
                         <OwnershipMark own={e.ownership} compact />
@@ -550,8 +600,12 @@
     {/if}
   </div>
 
-  {#if preview && tab === "cards" && deck.prefs.layout === "list"}
-    <div class="preview" aria-hidden="true">
+  {#if preview && previewShown}
+    <div
+      class={["preview", { beside: deck.prefs.layout === "stacks" }]}
+      style:--pane-right="{previewRight}px"
+      aria-hidden="true"
+    >
       <CardImage card={entryCard(preview)} size="normal" />
       {#if preview.note_html}
         <!-- Rendered by the backend with raw HTML escaped (DECK-06). -->
@@ -669,12 +723,14 @@
     border-radius: 0;
     padding: 0.2rem 0.6rem;
   }
+  .segmented button:not(:first-child) {
+    border-left: none;
+  }
   .segmented button:first-child {
     border-radius: 6px 0 0 6px;
   }
   .segmented button:last-child {
     border-radius: 0 6px 6px 0;
-    border-left: none;
   }
   .segmented button[aria-pressed="true"] {
     background: var(--accent);
@@ -783,6 +839,17 @@
     padding: 0;
     border: none;
     background: none;
+    /* A new width must apply at once: the row is measured right after a size
+       change, and the reduced-motion rule in app.css gives everything a
+       (very short) transition. */
+    transition-property: none;
+  }
+  /* Two in a row at any panel width. */
+  .stack.medium .stacked {
+    width: calc((100% - 0.5rem) / 2);
+  }
+  .stack.large .stacked {
+    width: min(100%, 20rem);
   }
   .stacked.flagged {
     outline: 2px solid var(--danger);
@@ -862,6 +929,10 @@
     gap: 0.4rem;
     pointer-events: none;
     z-index: 5;
+  }
+  .preview.beside {
+    right: calc(var(--pane-right) + 0.75rem);
+    width: 18rem;
   }
   .preview .note {
     background: var(--surface);

@@ -21,10 +21,22 @@ import { shell } from "./shell.svelte";
 export type Grouping = "type" | "category" | "mana_value" | "color";
 export type Layout = "list" | "stacks";
 export type EntrySort = "name" | "mana_value";
+/** How large cards are in the stacks layout. */
+export type StackSize = "small" | "medium" | "large";
 
-export type ViewPrefs = { group: Grouping; layout: Layout; sort: EntrySort };
+export type ViewPrefs = {
+  group: Grouping;
+  layout: Layout;
+  sort: EntrySort;
+  stackSize: StackSize;
+};
 
-const DEFAULT_PREFS: ViewPrefs = { group: "type", layout: "list", sort: "mana_value" };
+const DEFAULT_PREFS: ViewPrefs = {
+  group: "type",
+  layout: "list",
+  sort: "mana_value",
+  stackSize: "medium",
+};
 
 export const ZONE_LABELS: Record<Zone, string> = {
   commander: "Commander",
@@ -39,6 +51,12 @@ export const GROUP_LABELS: Record<Grouping, string> = {
   category: "Category",
   mana_value: "Mana value",
   color: "Color",
+};
+
+export const STACK_SIZE_LABELS: Record<StackSize, string> = {
+  small: "Small",
+  medium: "Medium",
+  large: "Large",
 };
 
 /** The Scryfall legality list a deck format checks, for the search filter (SRCH-09). */
