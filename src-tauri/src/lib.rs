@@ -94,6 +94,7 @@ pub fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             collection::collection_undo,
             collection::collection_redo,
             collection::collection_choices,
+            collection::card_in_library,
             collection::collection_formats,
             collection::collection_export,
             collection::save_collection_export,

@@ -8,6 +8,7 @@
     CopyKind,
     Finish,
     LibraryItem_Deserialize as LibraryItem,
+    PrintingView_Serialize as PrintingView,
   } from "../lib/bindings";
   import {
     CONDITION_LABELS,
@@ -16,6 +17,7 @@
     collection,
     usd,
   } from "../lib/collection.svelte";
+  import CardInLibrary from "../lib/CardInLibrary.svelte";
   import CardImage from "../lib/CardImage.svelte";
   import ErrorBanner from "../lib/ErrorBanner.svelte";
   import ManaCost from "../lib/ManaCost.svelte";
@@ -40,8 +42,27 @@
   }
 
   function edit(row: CollectionRow, patch: Partial<LibraryItem>) {
-    void collection.update(row.id, { ...row.item, ...patch });
+    void collection.update(row.id, { ...row.item, ...patch }).then((id) => {
+      // Changing what identifies a line gives it a new id; keep it selected.
+      if (id != null && selectedId === row.id) selectedId = id;
+    });
   }
+
+  // Printings of the selected card, for the picker.
+  let printings = $state<PrintingView[]>([]);
+  const selectedCard = $derived(selected?.known ? selected.item.oracle_id : null);
+  $effect(() => {
+    const id = selectedCard;
+    printings = [];
+    if (!id) return;
+    let current = true;
+    void commands.cardPrintings(id).then((out) => {
+      if (current && out.status === "ok") printings = out.data;
+    });
+    return () => {
+      current = false;
+    };
+  });
 
   function setQuantity(row: CollectionRow, value: number) {
     if (!Number.isFinite(value) || value < 1 || value === row.item.quantity) return;
@@ -49,7 +70,7 @@
   }
 
   function printingText(row: CollectionRow): string {
-    if (!row.item.printing_id) return "Any printing";
+    if (!row.item.printing_id) return "Printing not set";
     if (!row.set_code) return "Printing not in card data";
     return `${row.set_code.toUpperCase()} #${row.collector_number ?? ""}`;
   }
@@ -327,7 +348,37 @@
               }}
               size="normal"
             />
-            <p class="muted">Added {formatDate(selected.added_at)}</p>
+            <h2>{selected.item.name}</h2>
+            <CardInLibrary oracleId={selected.item.oracle_id} showDecks />
+            {#if selected.known}
+              <label class="note">
+                Printing
+                <select
+                  value={selected.item.printing_id ?? ""}
+                  onchange={(e) => edit(selected, { printing_id: e.currentTarget.value || null })}
+                  aria-describedby="printing-help"
+                >
+                  <option value="">Not set</option>
+                  {#each printings as p (p.printing_id)}
+                    <option value={p.printing_id}>
+                      {p.set_name} ({p.set_code.toUpperCase()}) #{p.collector_number} · {p.released_at.slice(
+                        0,
+                        4,
+                      )} · {p.price_usd == null ? "no price" : usd(p.price_usd)}
+                    </option>
+                  {/each}
+                  {#if selected.item.printing_id && !printings.some((p) => p.printing_id === selected.item.printing_id)}
+                    <option value={selected.item.printing_id}>{printingText(selected)}</option>
+                  {/if}
+                </select>
+              </label>
+              <p id="printing-help" class="muted small">
+                {selected.item.printing_id
+                  ? "The picture and price are for this printing."
+                  : "Pick the set your copy is from to get its own picture and price. Until then, the card's default printing is used. Decks count the copy either way."}
+              </p>
+            {/if}
+            <p class="muted small">Added {formatDate(selected.added_at)}</p>
             <label class="note">
               Note
               <textarea
@@ -472,8 +523,23 @@
     display: grid;
     gap: 0.5rem;
   }
+  .preview h2 {
+    margin: 0;
+    font-size: 1.05rem;
+  }
+  .preview p {
+    margin: 0;
+  }
+  .small {
+    font-size: 0.85rem;
+  }
+  .note select {
+    width: 100%;
+    min-width: 0;
+  }
   .note {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: 0.2rem;
   }
   .visually-hidden {

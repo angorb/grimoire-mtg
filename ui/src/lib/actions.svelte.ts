@@ -38,6 +38,7 @@ const SCREENS: [Screen, string][] = [
   ["search", "Search"],
   ["decks", "Decks"],
   ["library", "Library"],
+  ["glossary", "Glossary"],
   ["home", "Card data"],
   ["settings", "Settings"],
   ["about", "About"],
@@ -81,6 +82,19 @@ export function actions(): Action[] {
       group: "Help",
       keys: "?",
       run: () => (shell.helpOpen = true),
+    },
+    {
+      id: "syntax",
+      label: "Search syntax help",
+      group: "Help",
+      keys: "Mod+/",
+      inFields: true,
+      run: () => {
+        // From a screen without a search box, always show it.
+        const visible = shell.screen === "search" || openDeck() !== null;
+        showSearch();
+        shell.syntaxOpen = !(visible && shell.syntaxOpen);
+      },
     },
     {
       id: "find",

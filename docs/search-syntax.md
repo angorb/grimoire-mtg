@@ -1,5 +1,7 @@
 # Search syntax
 
+The app shows a short version of this page under **Syntax help** beside the search box (`Mod+/`), from `ui/src/lib/searchHelp.json`. A test in `grimoire-search` checks it against the parser.
+
 Grimoire's search box accepts plain words and a subset of Scryfall's syntax (SRCH-01, SRCH-02). Clicking a filter in the side panel adds the same syntax to the query, so the panel shows how it works.
 
 Plain words match card names first, then type lines and rules text. The last word also matches as a prefix (`sol ri` finds Sol Ring). Put a phrase in quotes: `"draw a card"`.
@@ -18,13 +20,15 @@ Plain words match card names first, then type lines and rules text. The last wor
 | `f:` | `format:`, `legal:` | `f:commander`, `f:edh`, `f:brawl` | Legal (or restricted) in the format |
 | `banned:` | | `banned:commander` | Banned in the format |
 | `kw:` | `keyword:` | `kw:flying`, `kw:"first strike"` | Has the keyword |
+| `tag:` | | `tag:ramp`, `tag:"card draw"` | What the card does, from the synergy tagger |
 | `a:` | `artist:` | `a:guay` | Artist name contains |
 | `is:` | | `is:commander`, `is:partner`, `is:gamechanger` | See below |
 | `usd` | | `usd<1`, `usd>=20` | Price in US dollars (nonfoil, else foil) |
+| `own` | `owned` | `own>=4`, `own=0` | Copies in your library, real and proxy |
 
 Comparisons: `:` `=` `!=` `<` `<=` `>` `>=`. Text keys take `:`, `=` or `!=` (not).
 
-`is:` values: `commander`, `partner`, `background`, `companion`, `gamechanger` (`gc`), `reserved`, `dfc`, `mdfc`, `transform`, `split`, `flip`, `meld`, `adventure`, `leveler`, `token`, `permanent`, `spell`, `promo`, `digital`, `reprint`, `fullart`, `foil`, `nonfoil`.
+`is:` values: `commander`, `partner`, `background`, `companion`, `gamechanger` (`gc`), `reserved`, `dfc`, `mdfc`, `transform`, `split`, `flip`, `meld`, `adventure`, `leveler`, `token`, `permanent`, `spell`, `promo`, `digital`, `reprint`, `fullart`, `foil`, `nonfoil`, `owned`, `proxy`, `missing` (cards the open deck still needs).
 
 Combining: terms next to each other must all match. `or` matches either side, `-` excludes, and parentheses group: `(t:elf or t:goblin) -c:g`. AND binds tighter than OR.
 

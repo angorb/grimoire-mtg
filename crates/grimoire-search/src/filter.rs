@@ -683,6 +683,39 @@ mod tests {
         ColorSet::from_str(s).unwrap()
     }
 
+    /// The syntax help in the app (HELP-09) only shows searches that work, and
+    /// leaves out no key and no kind of `is:`.
+    #[test]
+    fn syntax_help_matches_the_parser() {
+        let help: serde_json::Value =
+            serde_json::from_str(include_str!("../../../ui/src/lib/searchHelp.json")).unwrap();
+        let examples: Vec<&str> = help
+            .as_array()
+            .unwrap()
+            .iter()
+            .flat_map(|g| g["rows"].as_array().unwrap())
+            .flat_map(|r| r["examples"].as_array().unwrap())
+            .map(|e| e.as_str().unwrap())
+            .collect();
+        for q in &examples {
+            f(q);
+        }
+        let all = examples.join(" ");
+        for (key, _) in KEYS {
+            let used = all.split([' ', '(', '-']).any(|w| {
+                w.strip_prefix(key)
+                    .is_some_and(|rest| rest.starts_with([':', '=', '<', '>', '!']))
+            });
+            assert!(used, "{key} is not in the syntax help");
+        }
+        for (_, kind) in IS_VALUES {
+            let shown = IS_VALUES
+                .iter()
+                .any(|(name, k)| k == kind && examples.contains(&format!("is:{name}").as_str()));
+            assert!(shown, "is: {kind:?} is not in the syntax help");
+        }
+    }
+
     #[test]
     fn aliases_resolve() {
         for (q, expected) in [

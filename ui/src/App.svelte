@@ -6,6 +6,8 @@
   import Home from "./screens/Home.svelte";
   import Search from "./screens/Search.svelte";
   import Decks from "./screens/Decks.svelte";
+  import Glossary from "./screens/Glossary.svelte";
+  import NavIcon from "./lib/NavIcon.svelte";
   import Library from "./screens/Library.svelte";
   import { collection } from "./lib/collection.svelte";
   import DeckEditor from "./screens/DeckEditor.svelte";
@@ -81,6 +83,7 @@
     { id: "search", label: "Search" },
     { id: "decks", label: "Decks" },
     { id: "library", label: "Library" },
+    { id: "glossary", label: "Glossary" },
     { id: "home", label: "Card data" },
     { id: "settings", label: "Settings" },
     { id: "about", label: "About" },
@@ -99,12 +102,22 @@
           shell.go(item.id);
         }}
       >
+        <NavIcon screen={item.id} />
         {item.label}
         {#if item.id === "home" && cardData.updateAvailable}
           <span class="badge">Update</span>
         {/if}
       </button>
     {/each}
+    <button
+      class="shortcuts"
+      title="Keyboard shortcuts (?)"
+      onclick={() => (shell.helpOpen = true)}
+    >
+      <NavIcon screen="shortcuts" />
+      Shortcuts
+      <kbd aria-hidden="true">?</kbd>
+    </button>
   </nav>
   <main>
     {#if error}
@@ -133,6 +146,8 @@
         {/if}
       {:else if shell.screen === "library"}
         <Library />
+      {:else if shell.screen === "glossary"}
+        <Glossary />
       {:else if shell.screen === "home"}
         {#if cardData.status}
           <Home />
@@ -151,6 +166,13 @@
 <div class="sr-only" aria-live="polite" aria-atomic="true">{shell.announcement}</div>
 <ImportDialog />
 <ExportDialog />
+{#if collection.added && !importer.offer}
+  <!-- Screen readers get the announcement above. -->
+  <div class="offer">
+    <span>✓ {collection.added}</span>
+    <button onclick={() => collection.undo()}>Undo</button>
+  </div>
+{/if}
 {#if importer.offer}
   <div class="offer" role="alert">
     <span>
@@ -195,6 +217,11 @@
     min-height: 100vh;
   }
   nav {
+    /* Stays in view while a long page scrolls. */
+    position: sticky;
+    top: 0;
+    height: 100vh;
+    overflow-y: auto;
     display: flex;
     flex-direction: column;
     gap: 0.25rem;
@@ -203,16 +230,34 @@
     background: var(--surface);
   }
   nav button {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
     text-align: left;
     border-color: transparent;
     background: transparent;
+  }
+  .shortcuts {
+    margin-top: auto;
+    color: var(--muted);
+  }
+  .shortcuts kbd {
+    margin-left: auto;
+    padding: 0 0.4rem;
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    font: inherit;
+    font-size: 0.8rem;
+  }
+  nav button:hover {
+    background: var(--hover);
   }
   nav button[aria-current="page"] {
     background: var(--accent);
     color: var(--accent-text);
   }
   .badge {
-    margin-left: 0.4rem;
+    margin-left: auto;
     padding: 0 0.4rem;
     border-radius: 999px;
     font-size: 0.75rem;

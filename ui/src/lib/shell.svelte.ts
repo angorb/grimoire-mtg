@@ -2,7 +2,7 @@
 // the command palette send to screens, and screen-reader announcements
 // (NFR-04, NFR-05). Has no imports, so any module can use it.
 
-export type Screen = "search" | "decks" | "library" | "home" | "settings" | "about";
+export type Screen = "search" | "decks" | "library" | "glossary" | "home" | "settings" | "about";
 export type DeckTab = "cards" | "stats" | "synergy" | "missing" | "notes";
 
 export const isMac = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform);
@@ -31,6 +31,8 @@ class Shell {
   deckTab = $state<DeckTab | null>(null);
   paletteOpen = $state(false);
   helpOpen = $state(false);
+  /** The search syntax help beside the card search box (HELP-09). */
+  syntaxOpen = $state(false);
   /** The latest polite announcement for screen readers. */
   announcement = $state("");
   #clear: ReturnType<typeof setTimeout> | null = null;

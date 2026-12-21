@@ -1,5 +1,6 @@
 <script lang="ts">
   import { tick } from "svelte";
+  import { SvelteSet } from "svelte/reactivity";
   import type {
     DeckFormat,
     DeckView_Serialize as DeckView,
@@ -62,7 +63,16 @@
     tab = next[0];
     document.getElementById(`deck-tab-${tab}`)?.focus();
   }
+  /** The open card in the stacks layout. */
   let expanded = $state<string | null>(null);
+  /** Open rows in the list layout. Opening one leaves the others open: closing
+   *  one above would pull the clicked row out from under the pointer. */
+  const openRows = new SvelteSet<string>();
+
+  function toggleRow(e: EntryView) {
+    const key = entryKey(e);
+    if (!openRows.delete(key)) openRows.add(key);
+  }
   let showProblems = $state(false);
   let quickLine = $state("");
   let quickZone = $state<TargetZone>("main");
@@ -471,8 +481,8 @@
                       </span>
                       <button
                         class="ename"
-                        aria-expanded={expanded === entryKey(e)}
-                        onclick={() => (expanded = expanded === entryKey(e) ? null : entryKey(e))}
+                        aria-expanded={openRows.has(entryKey(e))}
+                        onclick={() => toggleRow(e)}
                         onmouseenter={() => (preview = e)}
                         onmouseleave={() => (preview = null)}
                         onfocus={() => (preview = e)}
@@ -491,7 +501,7 @@
                       <ManaCost cost={e.mana_cost} size="0.95em" />
                       <span class="price">{priceText(e)}</span>
                     </div>
-                    {#if expanded === entryKey(e)}
+                    {#if openRows.has(entryKey(e))}
                       <EntryEditor
                         entry={e}
                         {zones}
