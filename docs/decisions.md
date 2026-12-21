@@ -69,3 +69,6 @@ Small decisions not covered by `requirements.md` §13. One line each: date, deci
 | 2026-12-21 | Card images more than ~600 px off screen are dropped and redrawn from the disk cache when they come near. | Keeps memory bounded on long result lists; the web view held every decoded image before. |
 | 2026-12-21 | `GRIMOIRE_DATA_DIR` puts data, cache and logs under one folder. | Clean first-run measurements and trials without touching the user's data. |
 | 2026-12-20 | The image-grid memory overage (NFR-03) is carried into M7, fixed there with grid thumbnails. M7 also takes symbol icons in card text and a library manager ahead of the remaining P1 items. | User's call; M6 polish is otherwise done. |
+| 2026-12-20 | Grid thumbnails use the `image` crate with only JPEG and PNG, added only if the spike shows a real memory drop. | Small footprint; resized locally so no extra Scryfall traffic. |
+| 2026-12-20 | The library is one `library_items` table in `user.sqlite`: real or proxy, finish, quantity, optional printing, language and condition, and a note. | Kept apart from card data so a new download never touches it; location can come later. |
+| 2026-12-20 | Library search keys `is:owned`, `is:proxy`, `is:missing`, `own>=N`; collection CSV formats: generic, Moxfield, Archidekt, ManaBox. | User's choice at M7 planning. |
