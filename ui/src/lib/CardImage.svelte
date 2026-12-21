@@ -2,6 +2,9 @@
   // One observer for every card image: images more than about a screen
   // away are dropped, so a long scroll doesn't keep every decoded picture in
   // memory (NFR-03). They come back from the disk cache when scrolled near.
+  // Dropping waits a moment: while the window is resized, rows near the edge
+  // move in and out on every frame, and each swap would reload the image.
+  const DROP_DELAY_MS = 1000;
   const watchers = new WeakMap<Element, (near: boolean) => void>();
   let observer: IntersectionObserver | null = null;
 
@@ -42,10 +45,22 @@
 
   $effect(() => {
     if (!box) return;
-    return watch(box, (n) => {
-      near = n;
-      if (!n) loaded = false;
+    let drop: ReturnType<typeof setTimeout> | undefined;
+    const unwatch = watch(box, (n) => {
+      clearTimeout(drop);
+      if (n) {
+        near = true;
+        return;
+      }
+      drop = setTimeout(() => {
+        near = false;
+        loaded = false;
+      }, DROP_DELAY_MS);
     });
+    return () => {
+      clearTimeout(drop);
+      unwatch();
+    };
   });
   const src = $derived(card.image_faces > face ? cardImageUrl(card.printing_id, size, face) : null);
   $effect(() => {
@@ -57,7 +72,9 @@
 </script>
 
 <div class={["card", { loaded }]} bind:this={box}>
-  {#if !loaded}
+  <!-- Only near the screen: in a long list, hundreds of hidden placeholders
+       and their symbol images would be laid out again on every resize. -->
+  {#if near && !loaded}
     <div class="placeholder" aria-hidden={src && !failed ? "true" : undefined}>
       <div class="head">
         <span class="name">{card.name}</span>
