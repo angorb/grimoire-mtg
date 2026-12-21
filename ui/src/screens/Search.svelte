@@ -2,6 +2,7 @@
   import { onMount, tick } from "svelte";
   import {
     commands,
+    type CopyKind,
     type ResultItem_Serialize as ResultItem,
     type SortKey,
     type SuggestionView,
@@ -11,6 +12,7 @@
   } from "../lib/bindings";
   import { unwrap } from "../lib/api";
   import { deck } from "../lib/deck.svelte";
+  import { collection, newItem } from "../lib/collection.svelte";
   import OracleText from "../lib/OracleText.svelte";
   import SynergyGroups from "../lib/SynergyGroups.svelte";
   import CardImage from "../lib/CardImage.svelte";
@@ -155,6 +157,15 @@
       else input?.focus();
       return;
     }
+    if (!e.metaKey && !e.ctrlKey && !e.altKey && e.key.toLowerCase() === "l") {
+      // L adds a copy to the library; Shift+L a proxy (LIB-03).
+      const card = search.items[i];
+      if (card) {
+        e.preventDefault();
+        addToLibrary(card, e.shiftKey ? "proxy" : "real");
+        return;
+      }
+    }
     if (deckMode && !e.metaKey && !e.ctrlKey && !e.altKey) {
       // Enter or A adds one copy; with Shift, to the sideboard; C makes it a
       // commander (DECK-04, NFR-04).
@@ -245,6 +256,11 @@
 
   function addSuggestion(card: SuggestionView, side: boolean) {
     void deck.add({ oracle_id: card.oracle_id, name: card.name }, side ? "side" : "main", 1);
+  }
+
+  /** One copy into the library; a specific printing in "every printing" mode. */
+  function addToLibrary(card: ResultItem, kind: CopyKind) {
+    void collection.add([newItem(card, kind, search.mode === "prints" ? card.printing_id : null)]);
   }
 
   function addSelected(zone: Zone) {
@@ -349,6 +365,17 @@
             }}
           />
           Every printing
+        </label>
+        <label class="check" title="Same as adding is:owned to the search">
+          <input
+            type="checkbox"
+            checked={search.ownedOnly}
+            onchange={(e) => {
+              search.ownedOnly = e.currentTarget.checked;
+              void search.run();
+            }}
+          />
+          Only cards I own
         </label>
         {#if deckMode}
           <label class="check" title="Only cards legal in this deck's format and color identity">
@@ -462,6 +489,15 @@
             <button onclick={() => addSelected("maybe")}>Maybe</button>
           </div>
         {/if}
+        <div class="add-buttons" role="group" aria-label="Add to library">
+          <button
+            onclick={() => addToLibrary(selected!, "real")}
+            title={search.mode === "prints" ? "This printing" : "Any printing"}
+          >
+            Add to library
+          </button>
+          <button onclick={() => addToLibrary(selected!, "proxy")}>Add proxy</button>
+        </div>
         {#if selected.image_faces > 1}
           <button onclick={() => (face = (face + 1) % selected!.image_faces)}>Flip</button>
         {/if}

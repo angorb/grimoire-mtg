@@ -2,7 +2,7 @@
 // the command palette send to screens, and screen-reader announcements
 // (NFR-04, NFR-05). Has no imports, so any module can use it.
 
-export type Screen = "search" | "decks" | "home" | "settings" | "about";
+export type Screen = "search" | "decks" | "library" | "home" | "settings" | "about";
 export type DeckTab = "cards" | "stats" | "synergy" | "notes";
 
 export const isMac = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform);

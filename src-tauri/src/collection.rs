@@ -275,7 +275,7 @@ fn build_view(
 
 /// Runs a change, records it for undo and refreshes search. Lock order: the
 /// user database, then the history.
-fn change(
+pub(crate) fn change(
     state: &AppState,
     history: &CollectionHistory,
     f: impl FnOnce(&mut UserDb) -> Result<LibraryChange, grimoire_db::DbError>,

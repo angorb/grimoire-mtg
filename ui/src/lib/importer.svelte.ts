@@ -1,11 +1,13 @@
 // Import flow state (IO-08, IO-09): paste or open a list, review what was
-// matched, then save it as a new deck or into the open one.
+// matched, then save it as a new deck, into the open one or into the library.
 
 import {
   commands,
   type CandidateView,
+  type CopyKind,
   type DeckFormat,
   type ImportChoice,
+  type ImportTarget_Deserialize as ImportTarget,
   type ImportPreview_Serialize as ImportPreview,
 } from "./bindings";
 import { describeError, unwrap } from "./api";
@@ -24,8 +26,11 @@ class Importer {
   picks = $state<Record<number, Pick>>({});
   /** Save into this deck instead of creating one. */
   intoDeck = $state<{ id: number; name: string } | null>(null);
-  /** "into" adds to `intoDeck`; "new" creates a deck. */
-  target = $state<"new" | "into">("new");
+  /** "into" adds to `intoDeck`; "new" creates a deck; "library" adds to
+   * the library (LIB-03). */
+  target = $state<"new" | "into" | "library">("new");
+  /** For the library: real copies or proxies. */
+  copies = $state<CopyKind>("real");
   name = $state("");
   format = $state<DeckFormat>("commander");
   busy = $state(false);
@@ -34,17 +39,21 @@ class Importer {
   offer = $state<string | null>(null);
   /** Opens a deck after a save; set by the app shell. */
   onsaved: ((id: number) => void) | null = null;
+  /** Called after cards go into the library; set by the app shell. */
+  onlibrary: (() => void) | null = null;
 
   /** Opens the dialog, empty or with text to read at once. */
   async start(
     text = "",
     into: { id: number; name: string } | null = null,
     fileName: string | null = null,
+    toLibrary = false,
   ) {
     this.reset();
     this.open = true;
     this.intoDeck = into;
-    this.target = into ? "into" : "new";
+    this.target = toLibrary ? "library" : into ? "into" : "new";
+    this.copies = "real";
     this.text = text;
     this.fileName = fileName;
     if (text.trim()) await this.read();
@@ -139,25 +148,31 @@ class Importer {
             name: pick.card.name,
           },
     );
-    const target =
-      this.target === "into" && this.intoDeck
-        ? { kind: "into" as const, deck_id: this.intoDeck.id }
-        : {
-            kind: "new" as const,
-            name: this.name.trim() || "Imported deck",
-            format: this.format,
-            folder_id: null,
-          };
+    const target: ImportTarget =
+      this.target === "library"
+        ? { kind: "library", copies: this.copies }
+        : this.target === "into" && this.intoDeck
+          ? { kind: "into", deck_id: this.intoDeck.id }
+          : {
+              kind: "new",
+              name: this.name.trim() || "Imported deck",
+              format: this.format,
+              folder_id: null,
+            };
     this.busy = true;
     try {
+      const cards = this.cards;
       const id = await unwrap(commands.finishImport(p.token, choices, target));
       shell.announce(
-        target.kind === "into"
-          ? `Imported into ${this.intoDeck?.name ?? "the deck"}`
-          : `Created ${target.name}`,
+        target.kind === "library"
+          ? `Added ${cards} ${target.copies === "proxy" ? "proxies" : "cards"} to your library`
+          : target.kind === "into"
+            ? `Imported into ${this.intoDeck?.name ?? "the deck"}`
+            : `Created ${target.name}`,
       );
       this.close();
-      this.onsaved?.(id);
+      if (id == null) this.onlibrary?.();
+      else this.onsaved?.(id);
     } catch (e) {
       this.error = describeError(e);
     } finally {

@@ -6,6 +6,8 @@
   import Home from "./screens/Home.svelte";
   import Search from "./screens/Search.svelte";
   import Decks from "./screens/Decks.svelte";
+  import Library from "./screens/Library.svelte";
+  import { collection } from "./lib/collection.svelte";
   import DeckEditor from "./screens/DeckEditor.svelte";
   import AskDialog from "./lib/AskDialog.svelte";
   import ImportDialog from "./lib/ImportDialog.svelte";
@@ -31,6 +33,12 @@
     if (shell.deckId === id && shell.screen === "decks") void deck.open(id);
     else shell.openDeck(id);
     void library.refresh();
+  };
+  // After adding a list to the library, show it there.
+  importer.onlibrary = () => {
+    if (shell.screen === "library") void collection.load();
+    else shell.go("library");
+    if (deck.view) void deck.open(deck.view.id);
   };
 
   function typing(t: EventTarget | null): boolean {
@@ -72,6 +80,7 @@
   const nav: { id: Screen; label: string }[] = [
     { id: "search", label: "Search" },
     { id: "decks", label: "Decks" },
+    { id: "library", label: "Library" },
     { id: "home", label: "Card data" },
     { id: "settings", label: "Settings" },
     { id: "about", label: "About" },
@@ -122,6 +131,8 @@
         {:else}
           <Decks onopen={(id) => shell.openDeck(id)} />
         {/if}
+      {:else if shell.screen === "library"}
+        <Library />
       {:else if shell.screen === "home"}
         {#if cardData.status}
           <Home />
@@ -142,13 +153,18 @@
 <ExportDialog />
 {#if importer.offer}
   <div class="offer" role="alert">
-    <span>This looks like a deck list.</span>
+    <span>
+      {shell.screen === "library"
+        ? "Add this list to your library?"
+        : "This looks like a deck list."}
+    </span>
     <button
       class="primary"
       onclick={() => {
         const text = importer.offer ?? "";
         importer.offer = null;
-        void importer.start(text, openDeck());
+        if (shell.screen === "library") void importer.start(text, null, null, true);
+        else void importer.start(text, openDeck());
       }}
     >
       Import it

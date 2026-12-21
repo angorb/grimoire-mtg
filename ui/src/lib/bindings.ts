@@ -113,9 +113,9 @@ export const commands = {
 	/**
 	 * Saves a reviewed import as a new deck or into an existing one. Matched
 	 * lines are kept and unmatched ones skipped unless `choices` say otherwise.
-	 * Returns the deck's id.
+	 * Returns the deck's id, or nothing for the library.
 	 */
-	finishImport: (token: number, choices: ImportChoice[], target: ImportTarget_Deserialize, options?: InvokeOptions) => typedError<number, AppError>(__TAURI_INVOKE("finish_import", { token, choices, target }, options)),
+	finishImport: (token: number, choices: ImportChoice[], target: ImportTarget_Deserialize, options?: InvokeOptions) => typedError<number | null, AppError>(__TAURI_INVOKE("finish_import", { token, choices, target }, options)),
 	/** The deck written in a format, for the export preview and the clipboard. */
 	exportDeck: (id: number, format: string, options?: InvokeOptions) => typedError<string, AppError>(__TAURI_INVOKE("export_deck", { id, format }, options)),
 	/**
@@ -956,13 +956,17 @@ export type ImportTarget_Deserialize =
 /**  A new deck. */
 { kind: "new"; name: string; format: DeckFormat; folder_id?: number | null } | 
 /**  Added to an existing deck as one undo step. */
-{ kind: "into"; deck_id: number };
+{ kind: "into"; deck_id: number } | 
+/**  Added to the library as one undo step (LIB-03). */
+{ kind: "library"; copies: CopyKind };
 
 export type ImportTarget_Serialize = 
 /**  A new deck. */
 { kind: "new"; name: string; format: DeckFormat; folder_id: number | null } | 
 /**  Added to an existing deck as one undo step. */
-{ kind: "into"; deck_id: number };
+{ kind: "into"; deck_id: number } | 
+/**  Added to the library as one undo step (LIB-03). */
+{ kind: "library"; copies: CopyKind };
 
 /**  Installed data, for the home screen and Settings (DATA-08). */
 export type InstalledData = InstalledData_Serialize | InstalledData_Deserialize;
@@ -1232,6 +1236,8 @@ export type SearchRequest_Deserialize = {
 	 *  missing cards with [`Searcher::set_missing`] before searching.
 	 */
 	deck_id?: number | null,
+	/**  "Only cards I own" (LIB-06): the same as adding `is:owned`. */
+	owned_only?: boolean,
 };
 
 export type SearchRequest_Serialize = {
@@ -1247,6 +1253,8 @@ export type SearchRequest_Serialize = {
 	 *  missing cards with [`Searcher::set_missing`] before searching.
 	 */
 	deck_id: number | null,
+	/**  "Only cards I own" (LIB-06): the same as adding `is:owned`. */
+	owned_only: boolean,
 };
 
 export type SearchResponse = SearchResponse_Serialize | SearchResponse_Deserialize;

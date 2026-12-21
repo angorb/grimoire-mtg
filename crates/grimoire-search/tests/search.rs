@@ -597,6 +597,18 @@ fn library_keys() {
             .any(|n| n == "Command Tower")
     );
 
+    let only = s
+        .search(
+            &db,
+            &SearchRequest {
+                owned_only: true,
+                ..req("t:artifact")
+            },
+        )
+        .unwrap();
+    let only: Vec<_> = only.items.into_iter().map(|i| i.name).collect();
+    assert_eq!(only, ["Sol Ring"]);
+
     // A library change is seen by the next search, not hidden by the cache.
     s.set_library(HashMap::new());
     assert!(names_with(&db, &s, "is:owned").is_empty());

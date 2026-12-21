@@ -14,7 +14,7 @@ use serde::{Deserialize, Serialize};
 use crate::SearchError;
 use crate::facets::{self, FacetGroup, Matches};
 use crate::filter::{
-    Cmp, ColorField, ColorQuery, Filter, LegalStatus, compile, missing_terms, set_terms,
+    Cmp, ColorField, ColorQuery, Filter, IsKind, LegalStatus, compile, missing_terms, set_terms,
 };
 use crate::index::{CardIndex, RARITY_NAMES};
 use crate::library::{self, SharedLibrary};
@@ -78,6 +78,9 @@ pub struct SearchRequest {
     /// missing cards with [`Searcher::set_missing`] before searching.
     #[serde(default)]
     pub deck_id: Option<u32>,
+    /// "Only cards I own" (LIB-06): the same as adding `is:owned`.
+    #[serde(default)]
+    pub owned_only: bool,
 }
 
 fn default_limit() -> u32 {
@@ -358,6 +361,9 @@ impl Searcher {
                     ColorQuery::Set(Cmp::Le, identity),
                 ));
             }
+        }
+        if req.owned_only {
+            parts.push(Filter::Is(IsKind::Owned));
         }
         let combined = match parts.len() {
             0 => None,
