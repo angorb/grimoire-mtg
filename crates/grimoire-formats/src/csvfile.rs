@@ -2,6 +2,7 @@
 //! and any spreadsheet with mapped columns (IO-04, IO-06).
 
 use grimoire_core::deck::Zone;
+use grimoire_core::library::{Condition, Finish};
 
 use crate::model::{
     ExportDeck, LineIssue, ListFormat, ParseError, ParsedLine, ParsedList, zone_word,
@@ -24,11 +25,17 @@ pub enum CsvField {
     MtgoId,
     /// "foil", "etched", "true", "yes", "1".
     Foil,
+    /// Library only (LIB-07): "NM", "Near Mint", "lightly_played"…
+    Condition,
+    /// Library only: a language code or name ("en", "English", "JA").
+    Language,
+    /// Library only: "true", "yes", "1" or "proxy" for a proxy.
+    Proxy,
     Ignore,
 }
 
 impl CsvField {
-    pub const ALL: [CsvField; 11] = [
+    pub const ALL: [CsvField; 14] = [
         CsvField::Quantity,
         CsvField::Name,
         CsvField::SetCode,
@@ -39,6 +46,9 @@ impl CsvField {
         CsvField::ScryfallId,
         CsvField::MtgoId,
         CsvField::Foil,
+        CsvField::Condition,
+        CsvField::Language,
+        CsvField::Proxy,
         CsvField::Ignore,
     ];
 
@@ -54,6 +64,9 @@ impl CsvField {
             CsvField::ScryfallId => "scryfall_id",
             CsvField::MtgoId => "mtgo_id",
             CsvField::Foil => "foil",
+            CsvField::Condition => "condition",
+            CsvField::Language => "language",
+            CsvField::Proxy => "proxy",
             CsvField::Ignore => "ignore",
         }
     }
@@ -74,8 +87,20 @@ impl CsvField {
             CsvField::ScryfallId => "Scryfall ID",
             CsvField::MtgoId => "MTGO ID",
             CsvField::Foil => "Foil / finish",
+            CsvField::Condition => "Condition",
+            CsvField::Language => "Language",
+            CsvField::Proxy => "Proxy",
             CsvField::Ignore => "(ignore)",
         }
+    }
+}
+
+/// A finish as other tools write it: "foil", "etched", "true", "Normal"…
+fn finish_word(value: &str) -> Finish {
+    match value.trim().to_ascii_lowercase().as_str() {
+        "etched" | "foil etched" | "etched foil" => Finish::Etched,
+        "foil" | "true" | "yes" | "1" | "y" => Finish::Foil,
+        _ => Finish::Nonfoil,
     }
 }
 
@@ -113,6 +138,9 @@ pub fn guess_columns(headers: &[String]) -> Vec<CsvField> {
                 "scryfallid" => CsvField::ScryfallId,
                 "mtgoid" => CsvField::MtgoId,
                 "foil" | "finish" => CsvField::Foil,
+                "condition" | "cond" => CsvField::Condition,
+                "language" | "lang" => CsvField::Language,
+                "proxy" | "kind" => CsvField::Proxy,
                 _ => CsvField::Ignore,
             };
             if field != CsvField::Ignore && used.contains(&field) {
@@ -215,9 +243,16 @@ pub fn parse_csv(text: &str, columns: Option<&[CsvField]>) -> Result<ParsedList,
                 CsvField::ScryfallId => line.scryfall_id = Some(value.to_ascii_lowercase()),
                 CsvField::MtgoId => line.mtgo_id = value.parse().ok(),
                 CsvField::Foil => {
-                    line.foil = matches!(
+                    let finish = finish_word(value);
+                    line.foil = finish != Finish::Nonfoil;
+                    line.finish = Some(finish);
+                }
+                CsvField::Condition => line.condition = Condition::parse(value),
+                CsvField::Language => line.language = crate::collection::language_code(value),
+                CsvField::Proxy => {
+                    line.proxy = matches!(
                         value.to_ascii_lowercase().as_str(),
-                        "foil" | "etched" | "true" | "yes" | "1"
+                        "true" | "yes" | "1" | "proxy" | "y"
                     );
                 }
                 CsvField::Ignore => {}
@@ -297,14 +332,38 @@ mod tests {
                 Ignore,
                 Name,
                 SetCode,
-                Ignore,
-                Ignore,
+                Condition,
+                Language,
                 Foil,
                 Tags,
                 Ignore,
                 CollectorNumber,
                 Ignore,
+                Proxy,
+                Ignore
+            ]
+        );
+        // ManaBox.
+        let got = guess_columns(&headers(
+            "Name,Set code,Set name,Collector number,Foil,Rarity,Quantity,ManaBox ID,Scryfall ID,Purchase price,Misprint,Altered,Condition,Language,Purchase price currency",
+        ));
+        assert_eq!(
+            got,
+            [
+                Name,
+                SetCode,
                 Ignore,
+                CollectorNumber,
+                Foil,
+                Ignore,
+                Quantity,
+                Ignore,
+                ScryfallId,
+                Ignore,
+                Ignore,
+                Ignore,
+                Condition,
+                Language,
                 Ignore
             ]
         );

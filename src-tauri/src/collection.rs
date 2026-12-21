@@ -12,9 +12,11 @@ use grimoire_core::library::{
     Condition, CopyKind, Finish, Holdings, LibraryItem, deck_coverage, missing_cards,
 };
 use grimoire_db::{CardDb, LibraryChange, LibraryRow, UserDb};
+use grimoire_formats::collection::{CollectionFormat, CollectionRow as FileRow, write_collection};
 use grimoire_search::{QueryProblem, Searcher};
 use serde::Serialize;
 use tauri::{AppHandle, Manager, State};
+use tauri_plugin_dialog::DialogExt;
 
 use crate::decks::{OpenDecks, db_error, deck_snapshot, id_out, lock_err};
 use crate::error::{AppError, CmdResult};
@@ -443,4 +445,111 @@ pub fn collection_choices() -> CollectionChoices {
             .map(|(c, n)| ((*c).to_owned(), (*n).to_owned()))
             .collect(),
     }
+}
+
+// ---------- files (LIB-07) ----------
+
+#[derive(Debug, Clone, Serialize, specta::Type)]
+pub struct CollectionFormatInfo {
+    pub id: String,
+    pub label: String,
+    /// False when the tool has no place for proxies, which are then left out.
+    pub has_proxies: bool,
+}
+
+#[derive(Debug, Clone, Serialize, specta::Type)]
+pub struct CollectionExportView {
+    pub text: String,
+    pub proxies_left_out: u32,
+}
+
+#[tauri::command]
+pub fn collection_formats() -> Vec<CollectionFormatInfo> {
+    CollectionFormat::ALL
+        .into_iter()
+        .map(|f| CollectionFormatInfo {
+            id: f.as_str().to_owned(),
+            label: f.label().to_owned(),
+            has_proxies: f.has_proxies(),
+        })
+        .collect()
+}
+
+fn collection_format(id: &str) -> CmdResult<CollectionFormat> {
+    CollectionFormat::parse(id).ok_or_else(|| {
+        AppError::new(
+            "That file format isn't available.",
+            anyhow::anyhow!("unknown collection format {id}"),
+        )
+    })
+}
+
+fn export_text(state: &AppState, format: CollectionFormat) -> CmdResult<CollectionExportView> {
+    let rows = state
+        .user_db
+        .lock()
+        .map_err(|_| lock_err())?
+        .library()
+        .map_err(user_err)?;
+    let card_db = state.card_db.lock().map_err(|_| lock_err())?;
+    let mut out = Vec::with_capacity(rows.len());
+    for row in rows {
+        let printing = match (card_db.as_ref(), row.item.printing_id.as_deref()) {
+            (Some(db), Some(id)) => db
+                .printing_by_id(id)
+                .map_err(|e| AppError::new("The library could not be written.", e))?,
+            _ => None,
+        };
+        out.push(FileRow {
+            set_code: printing.as_ref().map(|p| p.set_code.clone()),
+            set_name: printing.as_ref().map(|p| p.set_name.clone()),
+            collector_number: printing.as_ref().map(|p| p.collector_number.clone()),
+            item: row.item,
+        });
+    }
+    let file = write_collection(&out, format);
+    Ok(CollectionExportView {
+        text: file.text,
+        proxies_left_out: file.proxies_left_out,
+    })
+}
+
+/// The library as a file's text, for the preview and the clipboard.
+#[tauri::command]
+pub fn collection_export(
+    state: State<'_, AppState>,
+    format: String,
+) -> CmdResult<CollectionExportView> {
+    export_text(&state, collection_format(&format)?)
+}
+
+/// Saves the library to a file the user picks. Returns the path, or nothing
+/// when canceled.
+#[tauri::command]
+pub async fn save_collection_export(app: AppHandle, format: String) -> CmdResult<Option<String>> {
+    let format = collection_format(&format)?;
+    let text = export_text(&app.state::<AppState>(), format)?.text;
+    let (tx, rx) = tokio::sync::oneshot::channel();
+    app.dialog()
+        .file()
+        .set_title("Export library")
+        .set_file_name(format.file_name())
+        .add_filter(format.label(), &["csv"])
+        .save_file(move |path| {
+            let _ = tx.send(path);
+        });
+    let Some(path) = rx.await.ok().flatten() else {
+        return Ok(None);
+    };
+    let path = path
+        .into_path()
+        .map_err(|e| AppError::new("That location can't be saved to.", anyhow::anyhow!("{e}")))?;
+    std::fs::write(&path, text).map_err(|e| {
+        AppError::new(
+            format!("The file could not be saved: {e}."),
+            anyhow::Error::new(e),
+        )
+    })?;
+    tracing::info!(format = format.as_str(), "library exported to a file");
+    Ok(Some(path.display().to_string()))
 }

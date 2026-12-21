@@ -1,5 +1,7 @@
 <script lang="ts">
   import { onMount } from "svelte";
+  import { commands, type CollectionFormatInfo } from "../lib/bindings";
+  import { describeError, unwrap } from "../lib/api";
   import type {
     CollectionRow_Serialize as CollectionRow,
     Condition,
@@ -52,6 +54,46 @@
     return `${row.set_code.toUpperCase()} #${row.collector_number ?? ""}`;
   }
 
+  // Export (LIB-07).
+  let exportOpen = $state(false);
+  let exportFormat = $state("grimoire");
+  let exportStatus = $state("");
+  let formats = $state<CollectionFormatInfo[]>([]);
+
+  async function showExport() {
+    exportOpen = !exportOpen;
+    exportStatus = "";
+    if (!formats.length) formats = await commands.collectionFormats();
+  }
+
+  function leftOutText(n: number): string {
+    return n
+      ? ` ${n} proxy ${n === 1 ? "line was" : "lines were"} left out: this format has no proxies.`
+      : "";
+  }
+
+  async function copyExport() {
+    try {
+      const out = await unwrap(commands.collectionExport(exportFormat));
+      await navigator.clipboard.writeText(out.text);
+      exportStatus = `Copied to the clipboard.${leftOutText(out.proxies_left_out)}`;
+    } catch (e) {
+      exportStatus = describeError(e).message;
+    }
+    shell.announce(exportStatus);
+  }
+
+  async function saveExport() {
+    try {
+      const preview = await unwrap(commands.collectionExport(exportFormat));
+      const path = await unwrap(commands.saveCollectionExport(exportFormat));
+      if (path) exportStatus = `Saved to ${path}.${leftOutText(preview.proxies_left_out)}`;
+    } catch (e) {
+      exportStatus = describeError(e).message;
+    }
+    if (exportStatus) shell.announce(exportStatus);
+  }
+
   function addList() {
     void importer.start("", null, null, true);
   }
@@ -70,8 +112,28 @@
     <h1>Library</h1>
     <button disabled={!view?.can_undo} onclick={() => collection.undo()}>Undo</button>
     <button disabled={!view?.can_redo} onclick={() => collection.redo()}>Redo</button>
+    <button aria-expanded={exportOpen} onclick={showExport}>Export…</button>
     <button class="primary" onclick={addList}>Add a list…</button>
   </header>
+
+  {#if exportOpen}
+    <section class="export" aria-label="Export the library">
+      <label>
+        Format
+        <select bind:value={exportFormat}>
+          {#each formats as f (f.id)}
+            <option value={f.id}>{f.label}</option>
+          {/each}
+        </select>
+      </label>
+      <button onclick={copyExport}>Copy</button>
+      <button class="primary" onclick={saveExport}>Save file…</button>
+      {#if formats.find((f) => f.id === exportFormat)?.has_proxies === false}
+        <span class="muted">Proxies are left out: this tool has no place for them.</span>
+      {/if}
+      <span class="status" role="status">{exportStatus}</span>
+    </section>
+  {/if}
 
   {#if collection.error}
     <ErrorBanner error={collection.error} />
@@ -292,6 +354,19 @@
     margin: 0;
     font-size: 1.4rem;
     flex: 1;
+  }
+  .export {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.6rem;
+    padding: 0.6rem 0.75rem;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: var(--surface);
+  }
+  .status {
+    font-size: 0.9rem;
   }
   .totals {
     display: flex;

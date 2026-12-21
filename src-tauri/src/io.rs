@@ -7,7 +7,7 @@ use std::collections::HashMap;
 use std::sync::Mutex;
 
 use grimoire_core::deck::{Deck, DeckFormat, Zone};
-use grimoire_core::library::{CopyKind, LibraryItem};
+use grimoire_core::library::CopyKind;
 use grimoire_db::CardDb;
 use grimoire_formats::{
     Candidate, CsvField, ListFormat, MatchKind, NameIndex, ResolvedList, Resolver, csv_headers,
@@ -549,15 +549,9 @@ pub fn finish_import(
             deck_id
         }
         ImportTarget::Library { copies } => {
-            let items: Vec<LibraryItem> = entries
-                .iter()
-                .map(|e| {
-                    let mut item = LibraryItem::new(&e.oracle_id, &e.name, e.quantity);
-                    item.kind = copies;
-                    item.printing_id.clone_from(&e.printing_id);
-                    item
-                })
-                .collect();
+            // Keeps what collection files say: finish, condition, language,
+            // proxies (LIB-07).
+            let items = grimoire_formats::collection::build_library_items(&list, &choices, copies);
             collection::change(&state, &history, |db| db.add_to_library(&items))?;
             tracing::info!(lines = items.len(), "import added to the library");
             return Ok(None);

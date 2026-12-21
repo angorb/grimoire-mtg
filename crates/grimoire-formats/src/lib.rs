@@ -4,6 +4,7 @@
 //! (matched to cards, for review) → deck entries. Writing goes from an
 //! [`ExportDeck`] to text. Nothing here touches the network or the UI.
 
+pub mod collection;
 pub mod csvfile;
 pub mod dek;
 pub mod detect;

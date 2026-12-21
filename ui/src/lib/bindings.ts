@@ -139,6 +139,14 @@ export const commands = {
 	collectionUndo: (query: string, options?: InvokeOptions) => typedError<CollectionView_Serialize, AppError>(__TAURI_INVOKE("collection_undo", { query }, options)),
 	collectionRedo: (query: string, options?: InvokeOptions) => typedError<CollectionView_Serialize, AppError>(__TAURI_INVOKE("collection_redo", { query }, options)),
 	collectionChoices: (options?: InvokeOptions) => __TAURI_INVOKE<CollectionChoices>("collection_choices", undefined, options),
+	collectionFormats: (options?: InvokeOptions) => __TAURI_INVOKE<CollectionFormatInfo[]>("collection_formats", undefined, options),
+	/** The library as a file's text, for the preview and the clipboard. */
+	collectionExport: (format: string, options?: InvokeOptions) => typedError<CollectionExportView, AppError>(__TAURI_INVOKE("collection_export", { format }, options)),
+	/**
+	 * Saves the library to a file the user picks. Returns the path, or nothing
+	 * when canceled.
+	 */
+	saveCollectionExport: (format: string, options?: InvokeOptions) => typedError<string | null, AppError>(__TAURI_INVOKE("save_collection_export", { format }, options)),
 };
 
 /** Events */
@@ -221,6 +229,18 @@ export type CollectionChoices = {
 	finishes: Finish[],
 	/**  Language codes as Scryfall writes them, with names. */
 	languages: ([string, string])[],
+};
+
+export type CollectionExportView = {
+	text: string,
+	proxies_left_out: number,
+};
+
+export type CollectionFormatInfo = {
+	id: string,
+	label: string,
+	/**  False when the tool has no place for proxies, which are then left out. */
+	has_proxies: boolean,
 };
 
 /**  One library line as the Library screen shows it. */

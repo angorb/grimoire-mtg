@@ -94,6 +94,9 @@ pub fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             collection::collection_undo,
             collection::collection_redo,
             collection::collection_choices,
+            collection::collection_formats,
+            collection::collection_export,
+            collection::save_collection_export,
         ])
         .events(collect_events![data::DataJobEvent, data::UpdateStatusEvent])
 }

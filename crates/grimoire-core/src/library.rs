@@ -116,10 +116,11 @@ impl Condition {
             .collect();
         Some(match norm.as_str() {
             "nm" | "nearmint" | "mint" | "m" => Condition::NM,
-            "lp" | "lightlyplayed" | "excellent" | "ex" | "slightlyplayed" | "sp" => Condition::LP,
+            "lp" | "lightlyplayed" | "lightplayed" | "excellent" | "ex" | "slightlyplayed"
+            | "sp" => Condition::LP,
             "mp" | "moderatelyplayed" | "played" | "pl" | "good" | "gd" => Condition::MP,
             "hp" | "heavilyplayed" => Condition::HP,
-            "dmg" | "damaged" | "poor" | "po" => Condition::DMG,
+            "dmg" | "damaged" | "poor" | "po" | "d" => Condition::DMG,
             _ => return None,
         })
     }
