@@ -1,10 +1,13 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import { guidance } from "./guidance.svelte";
+  import { textWords } from "./symbols";
+  import SymbolText from "./SymbolText.svelte";
 
   // Oracle text with glossary terms marked (HELP-04). Hover or focus a term
   // to see its definition; screen readers get it as the term's description.
-  // At guidance level Off nothing is marked.
+  // At guidance level Off nothing is marked. Symbols show as icons that read
+  // as words, in the text and in definitions (NFR-05).
   let { text }: { text: string } = $props();
 
   const uid = $props.id();
@@ -26,7 +29,7 @@
 
 <!-- No whitespace between tags: the text is shown with white-space: pre-line. -->
 <!-- prettier-ignore -->
-<span class="oracle-text">{#each parts as p, i (i)}{#if p.def}<button type="button" class="term" aria-label={p.text} aria-describedby="{uid}-{i}">{p.text}<span class="tip" role="tooltip" id="{uid}-{i}">{p.def}</span></button>{:else}{p.text}{/if}{/each}</span>
+<span class="oracle-text">{#each parts as p, i (i)}{#if p.def}<button type="button" class="term" aria-label={textWords(p.text)} aria-describedby="{uid}-{i}"><SymbolText text={p.text} /><span class="tip" role="tooltip" id="{uid}-{i}"><SymbolText text={p.def} /></span></button>{:else}<SymbolText text={p.text} />{/if}{/each}</span>
 
 <style>
   .oracle-text {

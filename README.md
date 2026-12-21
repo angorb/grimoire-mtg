@@ -51,7 +51,7 @@ Quality bar (what CI runs):
 cargo fmt --all --check
 cargo clippy --workspace --all-targets -- -D warnings
 cargo test --workspace
-npm run ui:lint && npm run ui:check && npm run ui:contrast
+npm run ui:lint && npm run ui:check && npm run ui:test && npm run ui:contrast
 cargo deny check
 ```
 

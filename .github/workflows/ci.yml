@@ -17,7 +17,7 @@ env:
   RUSTFLAGS: -D warnings
 
 jobs:
-  # Quality bar (NFR-07): fmt, clippy -D warnings, tests, bindings drift, UI lint + typecheck.
+  # Quality bar (NFR-07): fmt, clippy -D warnings, tests, bindings drift, UI lint, typecheck and tests.
   check:
     name: Check (${{ matrix.os }})
     strategy:
@@ -43,6 +43,8 @@ jobs:
         run: npm run ui:lint
       - name: UI typecheck
         run: npm run ui:check
+      - name: UI tests
+        run: npm run ui:test
       - name: Theme contrast (WCAG AA)
         run: npm run ui:contrast
 

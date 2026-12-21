@@ -24,6 +24,7 @@
 <script lang="ts">
   import { cardImageUrl, type CardLike, type ImageSize } from "./images";
   import ManaCost from "./ManaCost.svelte";
+  import SymbolText from "./SymbolText.svelte";
 
   // A card image with a text placeholder (name, cost, type, text) shown until
   // the image loads, and kept when it cannot load: offline, or no image
@@ -64,7 +65,7 @@
       </div>
       <div class="type">{card.type_line}</div>
       {#if card.oracle_text}
-        <div class="text">{card.oracle_text}</div>
+        <div class="text"><SymbolText text={card.oracle_text} /></div>
       {/if}
       {#if card.power != null && card.toughness != null}
         <div class="pt">{card.power}/{card.toughness}</div>

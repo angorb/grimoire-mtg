@@ -1,5 +1,6 @@
 <script lang="ts">
-  import { costWords, manaParts, symbolUrl } from "./images";
+  import { symbolUrl } from "./images";
+  import { costWords, manaParts } from "./symbols";
 
   // Renders a mana cost with Scryfall's symbol images. Screen readers hear it
   // in words ("2 generic, black, green"); the symbol text shows on hover.

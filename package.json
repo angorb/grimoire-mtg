@@ -11,7 +11,8 @@
     "build": "tauri build",
     "ui:check": "npm --workspace ui run check",
     "ui:lint": "npm --workspace ui run lint",
-    "ui:contrast": "npm --workspace ui run contrast"
+    "ui:contrast": "npm --workspace ui run contrast",
+    "ui:test": "npm --workspace ui run test"
   },
   "devDependencies": {
     "@tauri-apps/cli": "^2.13.1"
