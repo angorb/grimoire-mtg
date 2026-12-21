@@ -68,3 +68,4 @@ Small decisions not covered by `requirements.md` §13. One line each: date, deci
 | 2026-12-21 | Idle memory is measured as the macOS footprint of the app plus its WebKit processes, after opening a deck and scrolling a 132-card image grid. | Matches what Activity Monitor shows; RSS double-counts shared libraries. |
 | 2026-12-21 | Card images more than ~600 px off screen are dropped and redrawn from the disk cache when they come near. | Keeps memory bounded on long result lists; the web view held every decoded image before. |
 | 2026-12-21 | `GRIMOIRE_DATA_DIR` puts data, cache and logs under one folder. | Clean first-run measurements and trials without touching the user's data. |
+| 2026-12-20 | The image-grid memory overage (NFR-03) is carried into M7, fixed there with grid thumbnails. M7 also takes symbol icons in card text and a library manager ahead of the remaining P1 items. | User's call; M6 polish is otherwise done. |
