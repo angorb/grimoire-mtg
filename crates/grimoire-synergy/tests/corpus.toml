@@ -1,6 +1,6 @@
 # Hand-labeled tagging corpus (SYN-09). Card text is copied from Scryfall's
-# Default Cards bulk file of 2026-12-19. Labels say what a card does, judged by
-# a person, and were committed before any tagging rule was written.
+# Default Cards bulk file of 2026-12-19. Labels say what a card does. They were
+# written by Claude, not independently reviewed, and were committed before any tagging rule was written.
 #
 # Label definitions:
 # - ramp: adds mana beyond your land drop, or puts extra lands onto the
