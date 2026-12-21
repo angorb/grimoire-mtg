@@ -13,7 +13,9 @@
     ["Enter or A", "In a deck: add the result to the deck"],
     ["Shift+Enter or Shift+A", "In a deck: add it to the sideboard"],
     ["C", "In a Commander deck: make the result a commander"],
-    ["Esc", "Close card details, a dialog or the palette"],
+    ["L", "Add the result to your library"],
+    ["Shift+L", "Add it to your library as a proxy"],
+    ["Esc", "Close syntax help, card details, a dialog or the palette"],
   ];
 
   const groups = $derived.by(() => {

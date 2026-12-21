@@ -2,7 +2,7 @@
   import type { Screen } from "./shell.svelte";
 
   // Icons for the main navigation. Decoration: the label carries the meaning.
-  let { screen }: { screen: Screen } = $props();
+  let { screen }: { screen: Screen | "shortcuts" } = $props();
 </script>
 
 <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -25,6 +25,9 @@
     <path d="M3 7h9M18 7h3M3 17h3M12 17h9" />
     <circle cx="15" cy="7" r="3" />
     <circle cx="9" cy="17" r="3" />
+  {:else if screen === "shortcuts"}
+    <rect x="2.5" y="6" width="19" height="12" rx="2" />
+    <path d="M6.5 10v.01M10 10v.01M14 10v.01M17.5 10v.01M8 14h8" />
   {:else}
     <circle cx="12" cy="12" r="9" />
     <path d="M12 11v5.5M12 7.5v.01" />

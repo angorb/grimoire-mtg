@@ -31,6 +31,8 @@ class Shell {
   deckTab = $state<DeckTab | null>(null);
   paletteOpen = $state(false);
   helpOpen = $state(false);
+  /** The search syntax help beside the card search box (HELP-09). */
+  syntaxOpen = $state(false);
   /** The latest polite announcement for screen readers. */
   announcement = $state("");
   #clear: ReturnType<typeof setTimeout> | null = null;

@@ -109,6 +109,15 @@
         {/if}
       </button>
     {/each}
+    <button
+      class="shortcuts"
+      title="Keyboard shortcuts (?)"
+      onclick={() => (shell.helpOpen = true)}
+    >
+      <NavIcon screen="shortcuts" />
+      Shortcuts
+      <kbd aria-hidden="true">?</kbd>
+    </button>
   </nav>
   <main>
     {#if error}
@@ -208,6 +217,11 @@
     min-height: 100vh;
   }
   nav {
+    /* Stays in view while a long page scrolls. */
+    position: sticky;
+    top: 0;
+    height: 100vh;
+    overflow-y: auto;
     display: flex;
     flex-direction: column;
     gap: 0.25rem;
@@ -222,6 +236,18 @@
     text-align: left;
     border-color: transparent;
     background: transparent;
+  }
+  .shortcuts {
+    margin-top: auto;
+    color: var(--muted);
+  }
+  .shortcuts kbd {
+    margin-left: auto;
+    padding: 0 0.4rem;
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    font: inherit;
+    font-size: 0.8rem;
   }
   nav button:hover {
     background: var(--hover);

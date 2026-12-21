@@ -84,6 +84,19 @@ export function actions(): Action[] {
       run: () => (shell.helpOpen = true),
     },
     {
+      id: "syntax",
+      label: "Search syntax help",
+      group: "Help",
+      keys: "Mod+/",
+      inFields: true,
+      run: () => {
+        // From a screen without a search box, always show it.
+        const visible = shell.screen === "search" || openDeck() !== null;
+        showSearch();
+        shell.syntaxOpen = !(visible && shell.syntaxOpen);
+      },
+    },
+    {
       id: "find",
       label: "Search cards",
       group: "Cards",

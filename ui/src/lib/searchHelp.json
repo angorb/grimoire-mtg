@@ -1,0 +1,197 @@
+[
+  {
+    "title": "Basics",
+    "rows": [
+      {
+        "keys": "words",
+        "what": "Card name first, then type and rules text",
+        "examples": ["sol ring"]
+      },
+      {
+        "keys": "\"…\"",
+        "what": "An exact phrase",
+        "examples": ["\"draw a card\""]
+      },
+      {
+        "keys": "a b",
+        "what": "Both must match",
+        "examples": ["t:elf c:g"]
+      },
+      {
+        "keys": "or",
+        "what": "Either one matches; group with parentheses",
+        "examples": ["(t:elf or t:goblin) mv<=2"]
+      },
+      {
+        "keys": "-",
+        "what": "Leaves cards out",
+        "examples": ["t:creature -c:g"]
+      },
+      {
+        "keys": ": = != < <= > >=",
+        "what": "Compare numbers, colors and rarities",
+        "examples": ["pow>=5"]
+      }
+    ]
+  },
+  {
+    "title": "Card",
+    "rows": [
+      {
+        "keys": "t:",
+        "what": "Type line",
+        "examples": ["t:legendary t:creature"]
+      },
+      {
+        "keys": "o:",
+        "what": "Rules text; ~ is the card's own name",
+        "examples": ["o:\"draw a card\"", "o:\"~ deals\""]
+      },
+      {
+        "keys": "kw:",
+        "what": "Has the keyword",
+        "examples": ["kw:\"first strike\""]
+      },
+      {
+        "keys": "m:",
+        "what": "Mana cost contains these symbols",
+        "examples": ["m:{G}{G}", "m:2WW"]
+      },
+      {
+        "keys": "mv",
+        "what": "Mana value",
+        "examples": ["mv<=2"]
+      },
+      {
+        "keys": "pow tou loy",
+        "what": "Power, toughness, loyalty",
+        "examples": ["pow>=5", "tou<=1", "pow>tou", "loy>=5"]
+      },
+      {
+        "keys": "tag:",
+        "what": "What the card does, like ramp or removal",
+        "examples": ["tag:ramp"]
+      }
+    ]
+  },
+  {
+    "title": "Colors",
+    "rows": [
+      {
+        "keys": "c:",
+        "what": "Has at least these colors: w u b r g, c colorless, m multicolor",
+        "examples": ["c:ug", "c=r", "c:c"]
+      },
+      {
+        "keys": "id:",
+        "what": "Color identity fits in these colors, as for a commander",
+        "examples": ["id:simic", "id<=bg"]
+      }
+    ]
+  },
+  {
+    "title": "Formats and price",
+    "rows": [
+      {
+        "keys": "f:",
+        "what": "Legal in the format",
+        "examples": ["f:commander"]
+      },
+      {
+        "keys": "banned:",
+        "what": "Banned in the format",
+        "examples": ["banned:commander"]
+      },
+      {
+        "keys": "usd",
+        "what": "Price in US dollars",
+        "examples": ["usd<1"]
+      }
+    ]
+  },
+  {
+    "title": "Printing",
+    "rows": [
+      {
+        "keys": "s:",
+        "what": "Set code",
+        "examples": ["s:mh3"]
+      },
+      {
+        "keys": "r:",
+        "what": "Rarity",
+        "examples": ["r:mythic", "r>=rare"]
+      },
+      {
+        "keys": "a:",
+        "what": "Artist",
+        "examples": ["a:guay"]
+      }
+    ]
+  },
+  {
+    "title": "Your library",
+    "rows": [
+      {
+        "keys": "is:owned",
+        "what": "Cards you own, real or proxy",
+        "examples": ["is:owned"]
+      },
+      {
+        "keys": "is:proxy",
+        "what": "Cards you have a proxy of",
+        "examples": ["is:proxy"]
+      },
+      {
+        "keys": "is:missing",
+        "what": "Cards the open deck still needs",
+        "examples": ["is:missing"]
+      },
+      {
+        "keys": "own",
+        "what": "How many copies you own",
+        "examples": ["own>=4"]
+      }
+    ]
+  },
+  {
+    "title": "Kinds of card",
+    "rows": [
+      {
+        "keys": "is:",
+        "what": "Commander",
+        "examples": [
+          "is:commander",
+          "is:partner",
+          "is:background",
+          "is:companion",
+          "is:gamechanger"
+        ]
+      },
+      {
+        "keys": "is:",
+        "what": "Layout",
+        "examples": [
+          "is:dfc",
+          "is:mdfc",
+          "is:transform",
+          "is:split",
+          "is:flip",
+          "is:meld",
+          "is:adventure",
+          "is:leveler"
+        ]
+      },
+      {
+        "keys": "is:",
+        "what": "Game",
+        "examples": ["is:permanent", "is:spell", "is:token", "is:reserved"]
+      },
+      {
+        "keys": "is:",
+        "what": "Printing",
+        "examples": ["is:promo", "is:digital", "is:reprint", "is:fullart", "is:foil", "is:nonfoil"]
+      }
+    ]
+  }
+]

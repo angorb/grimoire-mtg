@@ -200,6 +200,7 @@ The tone is a knowledgeable friend glancing over your shoulder: brief, specific,
 | HELP-03 | P0 | Hints are rules in a data file with thresholds per format (Commander/Brawl first, then 60-card constructed and Limited 40) so they can be tuned without code changes. |
 | HELP-04 | P0 | Hover any keyword or mechanic in Oracle text for a one-sentence definition (bundled glossary for evergreen and common keywords). |
 | HELP-08 | P1 | **Glossary screen:** the bundled glossary as its own searchable page in the main navigation, matching terms, their other forms and definitions. |
+| HELP-09 | P1 | **Search syntax help** beside the search box, opened by a button or shortcut without leaving the search; every example runs when clicked, and a test keeps it in step with the parser. |
 | HELP-05 | P0 | Empty states teach by example: an empty search shows 3–4 clickable sample queries; an empty deck shows "Pick a format and a commander/theme, or paste a list". |
 | HELP-06 | P1 | "Start from a theme": choose colors + a theme tag (e.g. tokens) to get a seeded search and synergy panel. Not an auto-builder. |
 | HELP-07 | P0 | No hint repeats after it's dismissed; a "Reset hints" button exists in Settings. |

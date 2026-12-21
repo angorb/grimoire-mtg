@@ -15,6 +15,7 @@
   import { collection, newItem } from "../lib/collection.svelte";
   import CardInLibrary from "../lib/CardInLibrary.svelte";
   import OracleText from "../lib/OracleText.svelte";
+  import SyntaxHelp from "../lib/SyntaxHelp.svelte";
   import SynergyGroups from "../lib/SynergyGroups.svelte";
   import CardImage from "../lib/CardImage.svelte";
   import ErrorBanner from "../lib/ErrorBanner.svelte";
@@ -23,7 +24,7 @@
   import { setIconUrl } from "../lib/images";
   import { formatCount } from "../lib/format";
   import { SAMPLE_QUERIES, SORT_LABELS, search } from "../lib/search.svelte";
-  import { shell } from "../lib/shell.svelte";
+  import { keyLabel, shell } from "../lib/shell.svelte";
 
   /** Set when search is part of the deck editor (DECK-04). */
   export type DeckMode = {
@@ -59,10 +60,22 @@
     input.select();
   });
 
-  /** Esc closes the card details from anywhere outside a field or dialog. */
+  function closeSyntax() {
+    shell.syntaxOpen = false;
+    input?.focus();
+  }
+
+  /** Esc closes the syntax help, else the card details, from anywhere outside
+   *  a dialog (for the details, also outside a field). */
   function onWindowKeydown(e: KeyboardEvent) {
-    if (e.key !== "Escape" || !selected || e.defaultPrevented) return;
+    if (e.key !== "Escape" || e.defaultPrevented) return;
     const t = e.target as HTMLElement | null;
+    if (shell.syntaxOpen && !t?.closest("dialog")) {
+      e.preventDefault();
+      closeSyntax();
+      return;
+    }
+    if (!selected) return;
     if (t?.closest("input, textarea, select, dialog")) return;
     closeDetails();
   }
@@ -154,6 +167,7 @@
       End: items.length - 1 - i,
     };
     if (e.key === "Escape") {
+      e.preventDefault();
       if (selected) closeDetails();
       else input?.focus();
       return;
@@ -289,32 +303,45 @@
 <div class="search">
   <div class="query">
     <label class="visually-hidden" for="query">Search cards</label>
-    <div class={["box", { invalid: search.problems.length > 0 }]}>
-      <div class="mirror" aria-hidden="true" bind:this={mirror}>
-        {#each segments as seg, i (i)}<span class={{ bad: seg.bad }}>{seg.text}</span>{/each}
+    <div class="query-row">
+      <div class={["box", { invalid: search.problems.length > 0 }]}>
+        <div class="mirror" aria-hidden="true" bind:this={mirror}>
+          {#each segments as seg, i (i)}<span class={{ bad: seg.bad }}>{seg.text}</span>{/each}
+        </div>
+        <input
+          id="query"
+          bind:this={input}
+          bind:value={search.query}
+          oninput={onInput}
+          onscroll={() => {
+            if (mirror && input) mirror.scrollLeft = input.scrollLeft;
+          }}
+          onkeydown={onKeydown}
+          type="search"
+          spellcheck="false"
+          autocomplete="off"
+          placeholder="Search cards: lightning bolt, t:elf c:g, is:commander id:simic…"
+          aria-invalid={search.problems.length > 0}
+          aria-describedby="query-problems"
+        />
       </div>
-      <input
-        id="query"
-        bind:this={input}
-        bind:value={search.query}
-        oninput={onInput}
-        onscroll={() => {
-          if (mirror && input) mirror.scrollLeft = input.scrollLeft;
-        }}
-        onkeydown={onKeydown}
-        type="search"
-        spellcheck="false"
-        autocomplete="off"
-        placeholder="Search cards: lightning bolt, t:elf c:g, is:commander id:simic…"
-        aria-invalid={search.problems.length > 0}
-        aria-describedby="query-problems"
-      />
+      <button
+        aria-expanded={shell.syntaxOpen}
+        aria-controls="syntax-help"
+        title="Search syntax help ({keyLabel('Mod+/')})"
+        onclick={() => (shell.syntaxOpen = !shell.syntaxOpen)}
+      >
+        Syntax help
+      </button>
     </div>
     <div id="query-problems" class="problems" aria-live="polite">
       {#each search.problems as p, i (i)}
         <p>{p.message}</p>
       {/each}
     </div>
+    {#if shell.syntaxOpen}
+      <SyntaxHelp onpick={(q) => search.setQuery(q)} onclose={closeSyntax} />
+    {/if}
   </div>
 
   {#if search.error}
@@ -565,7 +592,16 @@
     overflow: hidden;
     clip: rect(0 0 0 0);
   }
+  .query-row {
+    display: flex;
+    gap: 0.5rem;
+  }
+  .query-row button {
+    flex: none;
+  }
   .box {
+    flex: 1;
+    min-width: 0;
     position: relative;
     font-size: 1.05rem;
   }
