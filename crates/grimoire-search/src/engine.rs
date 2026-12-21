@@ -77,7 +77,7 @@ pub struct SearchRequest {
     /// The open deck, for `is:missing` (LIB-06). The app fills in its
     /// missing cards with [`Searcher::set_missing`] before searching.
     #[serde(default)]
-    pub deck_id: Option<i64>,
+    pub deck_id: Option<u32>,
 }
 
 fn default_limit() -> u32 {

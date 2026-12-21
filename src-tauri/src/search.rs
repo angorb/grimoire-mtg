@@ -38,6 +38,7 @@ pub fn ensure_searcher(state: &AppState) -> CmdResult<Arc<Searcher>> {
         elapsed_ms = started.elapsed().as_millis(),
         "search index ready"
     );
+    crate::collection::load_into_searcher(state, &searcher);
     // Stored while the card database lock is held, so a concurrent swap of the
     // database cannot leave a searcher for the old one behind.
     if let Ok(mut slot) = state.searcher.lock() {
@@ -65,6 +66,12 @@ pub async fn search(app: AppHandle, request: SearchRequest) -> CmdResult<SearchR
     tauri::async_runtime::spawn_blocking(move || {
         let state = app.state::<AppState>();
         let searcher = ensure_searcher(&state)?;
+        crate::collection::prepare_missing(
+            &app,
+            &searcher,
+            request.deck_id.map(i64::from),
+            &request.query,
+        );
         let db = state.card_db.lock().map_err(|_| {
             AppError::new("Search is unavailable.", anyhow::anyhow!("lock poisoned"))
         })?;

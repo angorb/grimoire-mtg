@@ -13,9 +13,10 @@ use grimoire_core::deck::{
     CardMap, Deck, DeckEdit, DeckFormat, DeckSize, DeckStats, Entry, History, PrimaryType, Problem,
     Zone, primary_type, validate,
 };
+use grimoire_core::library::{Coverage, Holdings, deck_coverage, missing_cards, missing_text};
 use grimoire_core::{ColorSet, GuidanceLevel, markdown};
 use grimoire_db::card::PrintingInfo;
-use grimoire_db::{CardDb, DbError, UserDb};
+use grimoire_db::{CardDb, CardUse, DbError, UserDb};
 use grimoire_images::{ImageKey, ImageSize};
 use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Manager, State};
@@ -132,6 +133,78 @@ pub struct EntryView {
     /// Category ideas from the card's staple tags: "Ramp", "Removal"
     /// (DECK-05). Offered in the entry editor, never applied by themselves.
     pub suggested_tags: Vec<String>,
+    /// The card against the library (LIB-04); `None` while the library is
+    /// empty or for maybeboard-only cards.
+    pub ownership: Option<EntryOwnership>,
+}
+
+/// One deck card against the library (LIB-04).
+#[derive(Debug, Clone, Serialize, specta::Type)]
+pub struct EntryOwnership {
+    pub coverage: Coverage,
+    /// Copies this deck uses, over every zone but the maybeboard.
+    pub need: u32,
+    pub real: u32,
+    pub proxy: u32,
+    pub missing: u32,
+    /// Other decks (outside the trash) that use the card.
+    pub other_decks: Vec<String>,
+    /// Copies all decks use together; more than `real + proxy` means you
+    /// can't build every deck at once.
+    pub all_decks_need: u32,
+}
+
+/// Cards the deck still needs (LIB-05).
+#[derive(Debug, Clone, Serialize, specta::Type)]
+pub struct MissingView {
+    pub cards: Vec<MissingCard>,
+    /// Copies missing in all.
+    pub copies: u32,
+    /// Total price of the missing copies, from the card data (USD).
+    pub total_usd: f64,
+    /// Cards without a price, left out of the total.
+    pub unpriced: u32,
+    /// `<count> <name>` lines, to copy.
+    pub text: String,
+}
+
+#[derive(Debug, Clone, Serialize, specta::Type)]
+pub struct MissingCard {
+    pub oracle_id: String,
+    pub name: String,
+    pub missing: u32,
+    /// Price of one copy (USD).
+    pub price_usd: Option<f64>,
+}
+
+/// What the deck view reads from the user database besides the deck.
+#[derive(Debug, Clone, Default)]
+pub struct ViewInputs {
+    /// Grouping/sorting/layout preferences (JSON owned by the UI).
+    pub view: String,
+    pub tag_suggestions: Vec<String>,
+    pub guidance: Guidance,
+    pub ownership: Ownership,
+}
+
+/// What the deck view needs from the library.
+#[derive(Debug, Clone, Default)]
+pub struct Ownership {
+    pub holdings: Holdings,
+    pub uses: Vec<CardUse>,
+}
+
+impl Ownership {
+    /// Reads the library and which decks use the deck's cards.
+    pub fn load(user: &UserDb, deck: &Deck) -> Result<Self, DbError> {
+        let holdings = user.library_holdings()?;
+        let uses = if holdings.is_empty() {
+            Vec::new()
+        } else {
+            user.card_uses(&deck.oracle_ids())?
+        };
+        Ok(Ownership { holdings, uses })
+    }
 }
 
 #[derive(Debug, Clone, Serialize, specta::Type)]
@@ -156,6 +229,9 @@ pub struct DeckView {
     pub tag_suggestions: Vec<String>,
     /// Deck hints for the Stats tab (HELP-02); empty at guidance level Off.
     pub hints: Vec<HintView>,
+    /// Cards still needed from the library (LIB-05); `None` while the
+    /// library is empty.
+    pub missing: Option<MissingView>,
 }
 
 /// What hints depend on besides the deck.
@@ -239,11 +315,15 @@ fn build_view(
     id: i64,
     deck: &Deck,
     history: &History,
-    view: String,
     card_db: Option<&CardDb>,
-    tag_suggestions: Vec<String>,
-    guidance: &Guidance,
+    stored: ViewInputs,
 ) -> Result<DeckView, DbError> {
+    let ViewInputs {
+        view,
+        tag_suggestions,
+        guidance,
+        ownership,
+    } = stored;
     let cards: CardMap = match card_db {
         Some(db) => db.card_facts(deck.oracle_ids())?,
         None => CardMap::new(),
@@ -288,6 +368,71 @@ fn build_view(
             .and_then(|p| p.as_ref())
             .and_then(|p| p.price_usd)
     };
+
+    let mut missing = None;
+    if !ownership.holdings.is_empty() {
+        let coverage = deck_coverage(deck, &ownership.holdings, &cards);
+        for view in &mut entries {
+            let Some(c) = coverage.iter().find(|c| c.oracle_id == view.oracle_id) else {
+                continue;
+            };
+            let uses = ownership.uses.iter().filter(|u| u.oracle_id == c.oracle_id);
+            let all: u32 = uses.clone().map(|u| u.quantity).sum();
+            view.ownership = Some(EntryOwnership {
+                coverage: c.coverage,
+                need: c.need,
+                real: c.real,
+                proxy: c.proxy,
+                missing: c.missing,
+                other_decks: uses
+                    .filter(|u| u.deck_id != id)
+                    .map(|u| u.deck_name.clone())
+                    .collect(),
+                // The stored copy of this deck may lag the open one by an
+                // edit; count this deck from memory.
+                all_decks_need: all
+                    .saturating_sub(
+                        ownership
+                            .uses
+                            .iter()
+                            .filter(|u| u.oracle_id == c.oracle_id && u.deck_id == id)
+                            .map(|u| u.quantity)
+                            .sum(),
+                    )
+                    .saturating_add(c.need),
+            });
+        }
+        let lines = missing_cards(&coverage);
+        let mut total_usd = 0.0;
+        let mut unpriced = 0;
+        let cards_out: Vec<MissingCard> = lines
+            .iter()
+            .map(|c| {
+                let price = deck
+                    .entries
+                    .iter()
+                    .find(|e| e.oracle_id == c.oracle_id)
+                    .and_then(price_of);
+                match price {
+                    Some(p) => total_usd += p * f64::from(c.missing),
+                    None => unpriced += 1,
+                }
+                MissingCard {
+                    oracle_id: c.oracle_id.clone(),
+                    name: c.name.clone(),
+                    missing: c.missing,
+                    price_usd: price,
+                }
+            })
+            .collect();
+        missing = Some(MissingView {
+            copies: lines.iter().map(|c| c.missing).sum(),
+            text: missing_text(&lines),
+            cards: cards_out,
+            total_usd,
+            unpriced,
+        });
+    }
     let stats = DeckStats::compute(deck, &cards, price_of);
     let hints = synergy::deck_hints(
         deck,
@@ -328,6 +473,7 @@ fn build_view(
         prices_as_of,
         tag_suggestions,
         hints,
+        missing,
     })
 }
 
@@ -379,6 +525,7 @@ fn entry_view(
         printing: printing.map(PrintingView::from),
         flagged,
         suggested_tags: Vec::new(),
+        ownership: None,
     }
 }
 
@@ -416,7 +563,7 @@ pub(crate) fn with_deck(
     };
     let before = open_deck.deck.clone();
     f(open_deck)?;
-    let (view_prefs, tags, guidance) = {
+    let inputs = {
         let user = state.user_db.lock().map_err(|_| lock_err())?;
         if open_deck.deck != before
             && let Err(err) = user.save_deck(id, &open_deck.deck)
@@ -433,17 +580,24 @@ pub(crate) fn with_deck(
             level: user.settings().guidance_level,
             dismissed: user.dismissed(id, synergy::HINT).unwrap_or_default(),
         };
-        (stored.view, tags, guidance)
+        let ownership = Ownership::load(&user, &open_deck.deck).unwrap_or_else(|err| {
+            tracing::warn!(%err, "could not read the library for the deck view");
+            Ownership::default()
+        });
+        ViewInputs {
+            view: stored.view,
+            tag_suggestions: tags,
+            guidance,
+            ownership,
+        }
     };
     let card_db = state.card_db.lock().map_err(|_| lock_err())?;
     build_view(
         id,
         &open_deck.deck,
         &open_deck.history,
-        view_prefs,
         card_db.as_ref(),
-        tags,
-        &guidance,
+        inputs,
     )
     .map_err(|e| AppError::new("The deck could not be shown.", e))
 }
@@ -773,6 +927,72 @@ mod tests {
     use super::*;
 
     #[test]
+    fn view_marks_ownership_and_lists_missing_cards() {
+        use grimoire_core::library::Owned;
+        let mut deck = Deck::new("Elves", DeckFormat::Commander);
+        deck.entries = vec![
+            Entry::new(Zone::Main, "o-elf", "Llanowar Elves", 2),
+            Entry::new(Zone::Main, "o-ring", "Sol Ring", 1),
+            Entry::new(Zone::Maybeboard, "o-bolt", "Lightning Bolt", 1),
+        ];
+        let ownership = Ownership {
+            holdings: Holdings::from_counts([
+                ("o-elf".to_owned(), Owned { real: 1, proxy: 0 }),
+                ("o-ring".to_owned(), Owned { real: 0, proxy: 1 }),
+            ]),
+            uses: vec![
+                CardUse {
+                    oracle_id: "o-elf".into(),
+                    deck_id: 7,
+                    deck_name: "Elves".into(),
+                    quantity: 1,
+                },
+                CardUse {
+                    oracle_id: "o-elf".into(),
+                    deck_id: 9,
+                    deck_name: "Druids".into(),
+                    quantity: 3,
+                },
+            ],
+        };
+        let view = build_view(
+            7,
+            &deck,
+            &History::default(),
+            None,
+            ViewInputs {
+                ownership,
+                ..Default::default()
+            },
+        )
+        .unwrap();
+        let elf = view.entries[0].ownership.as_ref().unwrap();
+        assert_eq!(elf.coverage, Coverage::Partial);
+        assert_eq!((elf.need, elf.real, elf.missing), (2, 1, 1));
+        assert_eq!(elf.other_decks, ["Druids"]);
+        // The stored copy says 1, the open deck 2: count the open one.
+        assert_eq!(elf.all_decks_need, 5);
+        let ring = view.entries[1].ownership.as_ref().unwrap();
+        assert_eq!(ring.coverage, Coverage::Proxy);
+        assert!(view.entries[2].ownership.is_none(), "maybeboard only");
+
+        let missing = view.missing.unwrap();
+        assert_eq!(missing.copies, 1);
+        assert_eq!(missing.text, "1 Llanowar Elves\n");
+        assert_eq!(missing.unpriced, 1);
+        assert!(missing.total_usd.abs() < f64::EPSILON);
+    }
+
+    #[test]
+    fn empty_library_adds_no_marks() {
+        let mut deck = Deck::new("Elves", DeckFormat::Commander);
+        deck.entries = vec![Entry::new(Zone::Main, "o-elf", "Llanowar Elves", 2)];
+        let view = build_view(7, &deck, &History::default(), None, ViewInputs::default()).unwrap();
+        assert!(view.missing.is_none());
+        assert!(view.entries[0].ownership.is_none());
+    }
+
+    #[test]
     fn view_without_card_data_marks_cards_unknown() {
         let mut deck = Deck::new("Elves", DeckFormat::Commander);
         let mut e = Entry::new(Zone::Main, "o-1", "Llanowar Elves", 2);
@@ -782,10 +1002,11 @@ mod tests {
             7,
             &deck,
             &History::default(),
-            "{}".into(),
             None,
-            vec![],
-            &Guidance::default(),
+            ViewInputs {
+                view: "{}".into(),
+                ..Default::default()
+            },
         )
         .unwrap();
         assert_eq!(view.id, 7);
