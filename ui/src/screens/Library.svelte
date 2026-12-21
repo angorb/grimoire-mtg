@@ -56,7 +56,7 @@
 
   // Export (LIB-07).
   let exportOpen = $state(false);
-  let exportFormat = $state("grimoire");
+  let exportFormat = $state("grimoire_json");
   let exportStatus = $state("");
   let formats = $state<CollectionFormatInfo[]>([]);
 

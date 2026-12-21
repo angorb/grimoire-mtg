@@ -10,7 +10,7 @@ use grimoire_core::CancelFlag;
 use grimoire_core::library::{Condition, CopyKind, Finish, LibraryItem};
 use grimoire_db::{CardDb, CardStore};
 use grimoire_formats::collection::{
-    CollectionFormat, CollectionRow, build_library_items, write_collection,
+    CollectionFormat, CollectionRow, FileStamp, build_library_items, write_collection,
 };
 use grimoire_formats::{detect, parse_list, resolve_list};
 use grimoire_scryfall::ingest::{IngestFiles, IngestMeta, ingest_files};
@@ -216,24 +216,28 @@ fn written_files_read_back_the_same() {
     let library = read_fixture(&db, "generic.csv");
     let rows = rows(&db, &library);
     for format in CollectionFormat::ALL {
-        let out = write_collection(&rows, format);
+        let out = write_collection(&rows, format, &FileStamp::default());
         let mut again = read(&db, &out.text);
         let mut want = library.clone();
         if !format.has_proxies() {
             want.retain(|i| i.kind == CopyKind::Real);
             assert_eq!(out.proxies_left_out, 1, "{format:?}");
         }
+        let grimoire = matches!(
+            format,
+            CollectionFormat::Grimoire | CollectionFormat::GrimoireJson
+        );
         // Tools that always write a condition give the proxy near mint.
         for i in &mut again {
-            if i.kind == CopyKind::Proxy && format != CollectionFormat::Grimoire {
+            if i.kind == CopyKind::Proxy && !grimoire {
                 i.condition = None;
             }
-            // Only Grimoire's file keeps notes.
-            if format != CollectionFormat::Grimoire {
+            // Only Grimoire's files keep notes.
+            if !grimoire {
                 i.note.clear();
             }
         }
-        if format != CollectionFormat::Grimoire {
+        if !grimoire {
             for i in &mut want {
                 i.note.clear();
             }

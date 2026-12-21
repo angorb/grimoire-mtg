@@ -12,7 +12,9 @@ use grimoire_core::library::{
     Condition, CopyKind, Finish, Holdings, LibraryItem, deck_coverage, missing_cards,
 };
 use grimoire_db::{CardDb, LibraryChange, LibraryRow, UserDb};
-use grimoire_formats::collection::{CollectionFormat, CollectionRow as FileRow, write_collection};
+use grimoire_formats::collection::{
+    CollectionFormat, CollectionRow as FileRow, FileStamp, write_collection,
+};
 use grimoire_search::{QueryProblem, Searcher};
 use serde::Serialize;
 use tauri::{AppHandle, Manager, State};
@@ -507,7 +509,21 @@ fn export_text(state: &AppState, format: CollectionFormat) -> CmdResult<Collecti
             item: row.item,
         });
     }
-    let file = write_collection(&out, format);
+    let stamp = FileStamp {
+        exported_at: time::OffsetDateTime::now_utc()
+            .replace_nanosecond(0)
+            .ok()
+            .and_then(|t| {
+                t.format(&time::format_description::well_known::Rfc3339)
+                    .ok()
+            })
+            .unwrap_or_default(),
+        card_data: card_db
+            .as_ref()
+            .and_then(|db| db.provenance().ok().flatten())
+            .map(|p| p.updated_at.date().to_string()),
+    };
+    let file = write_collection(&out, format, &stamp);
     Ok(CollectionExportView {
         text: file.text,
         proxies_left_out: file.proxies_left_out,
@@ -534,7 +550,7 @@ pub async fn save_collection_export(app: AppHandle, format: String) -> CmdResult
         .file()
         .set_title("Export library")
         .set_file_name(format.file_name())
-        .add_filter(format.label(), &["csv"])
+        .add_filter(format.label(), &[format.extension()])
         .save_file(move |path| {
             let _ = tx.send(path);
         });

@@ -157,6 +157,8 @@ pub fn build_library_items(
 /// The tools a library can be written for.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum CollectionFormat {
+    /// Grimoire JSON: the lossless backup (LIB-08).
+    GrimoireJson,
     Grimoire,
     Moxfield,
     Archidekt,
@@ -164,7 +166,8 @@ pub enum CollectionFormat {
 }
 
 impl CollectionFormat {
-    pub const ALL: [CollectionFormat; 4] = [
+    pub const ALL: [CollectionFormat; 5] = [
+        CollectionFormat::GrimoireJson,
         CollectionFormat::Grimoire,
         CollectionFormat::Moxfield,
         CollectionFormat::Archidekt,
@@ -173,6 +176,7 @@ impl CollectionFormat {
 
     pub fn as_str(self) -> &'static str {
         match self {
+            CollectionFormat::GrimoireJson => "grimoire_json",
             CollectionFormat::Grimoire => "grimoire",
             CollectionFormat::Moxfield => "moxfield",
             CollectionFormat::Archidekt => "archidekt",
@@ -186,6 +190,7 @@ impl CollectionFormat {
 
     pub fn label(self) -> &'static str {
         match self {
+            CollectionFormat::GrimoireJson => "Grimoire JSON (backup)",
             CollectionFormat::Grimoire => "Grimoire CSV (every detail)",
             CollectionFormat::Moxfield => "Moxfield collection CSV",
             CollectionFormat::Archidekt => "Archidekt collection CSV",
@@ -198,12 +203,22 @@ impl CollectionFormat {
     pub fn has_proxies(self) -> bool {
         matches!(
             self,
-            CollectionFormat::Grimoire | CollectionFormat::Moxfield
+            CollectionFormat::GrimoireJson
+                | CollectionFormat::Grimoire
+                | CollectionFormat::Moxfield
         )
+    }
+
+    pub fn extension(self) -> &'static str {
+        match self {
+            CollectionFormat::GrimoireJson => "json",
+            _ => "csv",
+        }
     }
 
     pub fn file_name(self) -> &'static str {
         match self {
+            CollectionFormat::GrimoireJson => "library.json",
             CollectionFormat::Grimoire => "library.csv",
             CollectionFormat::Moxfield => "library-moxfield.csv",
             CollectionFormat::Archidekt => "library-archidekt.csv",
@@ -221,6 +236,15 @@ pub struct CollectionRow {
     pub collector_number: Option<String>,
 }
 
+/// When and from what card data a file is written (Grimoire JSON only).
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct FileStamp {
+    /// RFC 3339.
+    pub exported_at: String,
+    /// `YYYY-MM-DD`.
+    pub card_data: Option<String>,
+}
+
 /// A written library file.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CollectionExport {
@@ -233,14 +257,16 @@ fn condition_words(c: Option<Condition>, format: CollectionFormat) -> &'static s
     let Some(c) = c else {
         // Most tools want a condition; near mint is their default.
         return match format {
-            CollectionFormat::Grimoire => "",
+            CollectionFormat::GrimoireJson | CollectionFormat::Grimoire => "",
             CollectionFormat::Moxfield => "Near Mint",
             CollectionFormat::Archidekt => "NM",
             CollectionFormat::ManaBox => "near_mint",
         };
     };
     match format {
-        CollectionFormat::Grimoire | CollectionFormat::Archidekt => c.as_str(),
+        CollectionFormat::GrimoireJson
+        | CollectionFormat::Grimoire
+        | CollectionFormat::Archidekt => c.as_str(),
         CollectionFormat::Moxfield => match c {
             Condition::NM => "Near Mint",
             Condition::LP => "Lightly Played",
@@ -260,7 +286,29 @@ fn condition_words(c: Option<Condition>, format: CollectionFormat) -> &'static s
 
 /// Writes the library for a tool. Rows for "any printing" leave the set
 /// empty so the tool picks one.
-pub fn write_collection(rows: &[CollectionRow], format: CollectionFormat) -> CollectionExport {
+pub fn write_collection(
+    rows: &[CollectionRow],
+    format: CollectionFormat,
+    stamp: &FileStamp,
+) -> CollectionExport {
+    if format == CollectionFormat::GrimoireJson {
+        let lines: Vec<crate::json::JsonLibraryLine<'_>> = rows
+            .iter()
+            .map(|r| crate::json::JsonLibraryLine {
+                item: &r.item,
+                set_code: r.set_code.as_deref(),
+                collector_number: r.collector_number.as_deref(),
+            })
+            .collect();
+        return CollectionExport {
+            text: crate::json::write_library_json(
+                &lines,
+                &stamp.exported_at,
+                stamp.card_data.as_deref(),
+            ),
+            proxies_left_out: 0,
+        };
+    }
     let mut w = csv::WriterBuilder::new()
         .quote_style(if format == CollectionFormat::Moxfield {
             csv::QuoteStyle::Always
@@ -269,7 +317,7 @@ pub fn write_collection(rows: &[CollectionRow], format: CollectionFormat) -> Col
         })
         .from_writer(Vec::new());
     let header: &[&str] = match format {
-        CollectionFormat::Grimoire => &[
+        CollectionFormat::GrimoireJson | CollectionFormat::Grimoire => &[
             "Quantity",
             "Name",
             "Set",
@@ -334,7 +382,7 @@ pub fn write_collection(rows: &[CollectionRow], format: CollectionFormat) -> Col
         let id = item.printing_id.as_deref().unwrap_or("");
         let condition = condition_words(item.condition, format);
         let record: Vec<&str> = match format {
-            CollectionFormat::Grimoire => vec![
+            CollectionFormat::GrimoireJson | CollectionFormat::Grimoire => vec![
                 &quantity,
                 &item.name,
                 set,
@@ -415,7 +463,6 @@ pub fn write_collection(rows: &[CollectionRow], format: CollectionFormat) -> Col
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::csvfile::parse_csv;
 
     #[test]
     fn language_codes_and_names() {
@@ -461,8 +508,8 @@ mod tests {
             row("Counterspell", CopyKind::Proxy, Finish::Nonfoil),
         ];
         for format in CollectionFormat::ALL {
-            let out = write_collection(&rows, format);
-            let list = parse_csv(&out.text, None).unwrap();
+            let out = write_collection(&rows, format, &FileStamp::default());
+            let list = crate::parse_list(&out.text, crate::detect(&out.text), None).unwrap();
             assert!(list.issues.is_empty(), "{format:?}: {:?}", list.issues);
             let expected = if format.has_proxies() { 3 } else { 2 };
             assert_eq!(list.lines.len(), expected, "{format:?}");
@@ -488,6 +535,7 @@ mod tests {
         let out = write_collection(
             &[row("Lightning Bolt", CopyKind::Real, Finish::Nonfoil)],
             CollectionFormat::Moxfield,
+            &FileStamp::default(),
         );
         let mut lines = out.text.lines();
         assert_eq!(
