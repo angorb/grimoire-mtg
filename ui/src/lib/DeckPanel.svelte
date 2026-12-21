@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tick } from "svelte";
   import type {
     DeckFormat,
     DeckView_Serialize as DeckView,
@@ -25,21 +26,24 @@
   import { groupEntries, inZone } from "./deckGroups";
   import { exporter } from "./exporter.svelte";
   import { importer } from "./importer.svelte";
-  import { shell } from "./shell.svelte";
+  import { shell, type DeckTab } from "./shell.svelte";
+  import OwnershipMark from "./OwnershipMark.svelte";
+  import MissingCards from "./MissingCards.svelte";
 
   // The deck side of the editor (DECK-03..09).
   let { view, onfindcommander }: { view: DeckView; onfindcommander: () => void } = $props();
 
-  type Tab = "cards" | "stats" | "synergy" | "notes";
+  type Tab = DeckTab;
   const TABS: [Tab, string][] = [
     ["cards", "Cards"],
     ["stats", "Stats"],
     ["synergy", "Synergy"],
+    ["missing", "Missing"],
     ["notes", "Description"],
   ];
   let tab = $state<Tab>("cards");
 
-  // Alt+1..4 and the palette switch tabs (NFR-04).
+  // Alt+1..5 and the palette switch tabs (NFR-04).
   $effect(() => {
     if (!shell.deckTab) return;
     tab = shell.deckTab;
@@ -92,6 +96,59 @@
   function entryKey(e: EntryView) {
     return `${e.zone}:${e.oracle_id}`;
   }
+
+  // Stacks layout: the entry editor opens right after the row of the clicked
+  // card, with a pointer to it, instead of after the whole group.
+  /** Key of the last card in the open card's row. */
+  let rowEnd = $state<string | null>(null);
+  /** Horizontal center of the open card, for the pointer (px). */
+  let pointerLeft = $state(0);
+
+  function measureRow(card: HTMLElement) {
+    const stack = card.parentElement;
+    if (!stack) return;
+    let last = card;
+    for (const c of stack.querySelectorAll<HTMLElement>(":scope > .stacked")) {
+      if (c.offsetTop === card.offsetTop) last = c;
+    }
+    rowEnd = last.dataset.key ?? null;
+    pointerLeft = card.offsetLeft - stack.offsetLeft + card.offsetWidth / 2;
+  }
+
+  async function toggleStacked(e: EntryView, card: HTMLElement) {
+    const key = entryKey(e);
+    if (expanded === key) {
+      expanded = null;
+      rowEnd = null;
+      return;
+    }
+    expanded = key;
+    // Measure without an open editor, which would push cards to new rows.
+    rowEnd = null;
+    await tick();
+    measureRow(card);
+    await tick();
+    document.getElementById("stack-editor")?.scrollIntoView({ block: "nearest" });
+  }
+
+  // Rows change when the panel is resized: measure again.
+  let stacksEl = $state<HTMLElement | null>(null); // the tab panel
+  $effect(() => {
+    const el = stacksEl;
+    if (!el || deck.prefs.layout !== "stacks") return;
+    let width = el.clientWidth;
+    const observer = new ResizeObserver(async () => {
+      if (el.clientWidth === width || !expanded) return;
+      width = el.clientWidth;
+      const key = expanded;
+      rowEnd = null;
+      await tick();
+      const card = el.querySelector<HTMLElement>(`.stacked[data-key="${CSS.escape(key)}"]`);
+      if (card) measureRow(card);
+    });
+    observer.observe(el);
+    return () => observer.disconnect();
+  });
 
   function zoneCount(z: Zone) {
     return inZone(view.entries, z).reduce((n, e) => n + e.quantity, 0);
@@ -252,7 +309,13 @@
     {/each}
   </div>
 
-  <div id="deck-tabpanel" role="tabpanel" aria-labelledby="deck-tab-{tab}" class="tabpanel">
+  <div
+    id="deck-tabpanel"
+    role="tabpanel"
+    aria-labelledby="deck-tab-{tab}"
+    class="tabpanel"
+    bind:this={stacksEl}
+  >
     {#if tab === "cards"}
       <form class="quick" onsubmit={quickAdd}>
         <input
@@ -353,22 +416,39 @@
                 {#each g.entries as e (entryKey(e))}
                   <button
                     class={["stacked", { flagged: e.flagged }]}
+                    data-key={entryKey(e)}
                     title={e.note ? `${e.name}: ${e.note}` : e.name}
-                    onclick={() => (expanded = expanded === entryKey(e) ? null : entryKey(e))}
+                    aria-expanded={expanded === entryKey(e)}
+                    onclick={(ev) => toggleStacked(e, ev.currentTarget)}
                   >
-                    <CardImage card={entryCard(e)} size="normal" />
+                    <CardImage card={entryCard(e)} size="thumb" />
                     {#if e.quantity > 1}<span class="qty-badge">×{e.quantity}</span>{/if}
+                    {#if e.ownership}<span class="own-badge">
+                        <OwnershipMark own={e.ownership} compact />
+                      </span>{/if}
                   </button>
+                  {#if rowEnd === entryKey(e)}
+                    {#each g.entries.filter((x) => expanded === entryKey(x)) as open (entryKey(open))}
+                      <div
+                        id="stack-editor"
+                        class="stack-editor"
+                        style:--pointer-left="{pointerLeft}px"
+                        role="group"
+                        aria-label="Edit {open.name}"
+                      >
+                        <p class="stack-name"><strong>{open.name}</strong></p>
+                        <EntryEditor
+                          entry={open}
+                          {zones}
+                          suggestions={[
+                            ...new Set([...open.suggested_tags, ...view.tag_suggestions]),
+                          ]}
+                        />
+                      </div>
+                    {/each}
+                  {/if}
                 {/each}
               </div>
-              {#each g.entries.filter((e) => expanded === entryKey(e)) as e (entryKey(e))}
-                <p class="stack-name"><strong>{e.name}</strong></p>
-                <EntryEditor
-                  entry={e}
-                  {zones}
-                  suggestions={[...new Set([...e.suggested_tags, ...view.tag_suggestions])]}
-                />
-              {/each}
             {:else}
               <ul class="entries">
                 {#each g.entries as e (entryKey(e))}
@@ -405,6 +485,9 @@
                       <span class="tags">
                         {#each e.tags as t (t)}<span class="tag">{t}</span>{/each}
                       </span>
+                      <span class="ownership">
+                        {#if e.ownership}<OwnershipMark own={e.ownership} />{/if}
+                      </span>
                       <ManaCost cost={e.mana_cost} size="0.95em" />
                       <span class="price">{priceText(e)}</span>
                     </div>
@@ -427,6 +510,8 @@
       <DeckStatsPanel stats={view.stats} pricesAsOf={view.prices_as_of} />
     {:else if tab === "synergy"}
       <DeckSynergyPanel {view} />
+    {:else if tab === "missing"}
+      <MissingCards missing={view.missing} />
     {:else}
       <div class="notes">
         {#if editingDescription}
@@ -616,7 +701,7 @@
   }
   .entry {
     display: grid;
-    grid-template-columns: auto minmax(0, 1fr) auto auto 3.5rem;
+    grid-template-columns: auto minmax(0, 1fr) auto auto auto 3.5rem;
     gap: 0.5rem;
     align-items: center;
     padding: 0.1rem 0.2rem;
@@ -704,8 +789,35 @@
     font-weight: 600;
     font-size: 0.85rem;
   }
+  .own-badge {
+    position: absolute;
+    left: 0.3rem;
+    bottom: 0.3rem;
+  }
   .stack-name {
-    margin: 0.3rem 0 0;
+    margin: 0 0 0.3rem;
+  }
+  .stack-editor {
+    position: relative;
+    flex-basis: 100%;
+    margin-top: 0.4rem;
+    padding: 0.6rem 0.75rem;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: var(--surface);
+  }
+  /* Points up at the open card. */
+  .stack-editor::before {
+    content: "";
+    position: absolute;
+    top: -0.45rem;
+    left: calc(var(--pointer-left) - 0.45rem);
+    width: 0.8rem;
+    height: 0.8rem;
+    background: var(--surface);
+    border-left: 1px solid var(--border);
+    border-top: 1px solid var(--border);
+    transform: rotate(45deg);
   }
   .empty {
     padding: 0.5rem 0;

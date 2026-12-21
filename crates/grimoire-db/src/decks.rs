@@ -416,6 +416,45 @@ impl UserDb {
     }
 }
 
+/// One deck's use of a card, for "also in" and total-need notes (LIB-04, LIB-05).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CardUse {
+    pub oracle_id: String,
+    pub deck_id: i64,
+    pub deck_name: String,
+    /// Copies over every zone but the maybeboard.
+    pub quantity: u32,
+}
+
+impl UserDb {
+    /// Which decks outside the trash use each of these cards, and how many
+    /// copies (maybeboards don't count).
+    pub fn card_uses(&self, oracle_ids: &[&str]) -> Result<Vec<CardUse>, DbError> {
+        let mut out = Vec::new();
+        let mut stmt = self.conn.prepare_cached(
+            "SELECT e.oracle_id, d.id, d.name, SUM(e.quantity) FROM deck_entries e
+             JOIN decks d ON d.id = e.deck_id AND d.deleted_at IS NULL
+             WHERE e.oracle_id = ?1 AND e.zone <> 'maybe'
+             GROUP BY d.id ORDER BY d.name COLLATE NOCASE",
+        )?;
+        for id in oracle_ids {
+            let rows = stmt.query_map([id], |r| {
+                let q: i64 = r.get(3)?;
+                Ok(CardUse {
+                    oracle_id: r.get(0)?,
+                    deck_id: r.get(1)?,
+                    deck_name: r.get(2)?,
+                    quantity: u32::try_from(q).unwrap_or(u32::MAX),
+                })
+            })?;
+            for row in rows {
+                out.push(row?);
+            }
+        }
+        Ok(out)
+    }
+}
+
 fn clean_name(name: &str) -> Result<&str, DbError> {
     let name = name.trim();
     if name.is_empty() {
@@ -471,6 +510,32 @@ mod tests {
         deck2.entries.pop();
         db.save_deck(id, &deck2).unwrap();
         assert_eq!(db.load_deck(id).unwrap().deck, deck2);
+    }
+
+    #[test]
+    fn card_uses_skip_maybeboards_and_trash() {
+        let db = UserDb::open_in_memory().unwrap();
+        let a = db
+            .create_deck("Elves", DeckFormat::Commander, None)
+            .unwrap();
+        db.save_deck(a, &sample()).unwrap();
+        let mut other = Deck::new("Burn", DeckFormat::Modern);
+        other.entries = vec![
+            Entry::new(Zone::Main, "o-bolt", "Lightning Bolt", 4),
+            Entry::new(Zone::Sideboard, "o-bolt", "Lightning Bolt", 1),
+        ];
+        let b = db.create_deck("Burn", DeckFormat::Modern, None).unwrap();
+        db.save_deck(b, &other).unwrap();
+
+        let uses = db.card_uses(&["o-bolt", "o-elf"]).unwrap();
+        let summary: Vec<(&str, &str, u32)> = uses
+            .iter()
+            .map(|u| (u.oracle_id.as_str(), u.deck_name.as_str(), u.quantity))
+            .collect();
+        assert_eq!(summary, [("o-bolt", "Burn", 5), ("o-elf", "Elves", 1)]);
+
+        db.trash_deck(b).unwrap();
+        assert!(db.card_uses(&["o-bolt"]).unwrap().is_empty());
     }
 
     #[test]

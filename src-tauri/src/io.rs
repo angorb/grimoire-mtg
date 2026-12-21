@@ -7,6 +7,7 @@ use std::collections::HashMap;
 use std::sync::Mutex;
 
 use grimoire_core::deck::{Deck, DeckFormat, Zone};
+use grimoire_core::library::CopyKind;
 use grimoire_db::CardDb;
 use grimoire_formats::{
     Candidate, CsvField, ListFormat, MatchKind, NameIndex, ResolvedList, Resolver, csv_headers,
@@ -16,6 +17,7 @@ use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Manager, State};
 use tauri_plugin_dialog::DialogExt;
 
+use crate::collection::{self, CollectionHistory};
 use crate::decks::{
     OpenDecks, edit_error, id_out, lock_err, refresh_pins, with_deck, with_user_db,
 };
@@ -160,6 +162,8 @@ pub enum ImportTarget {
     },
     /// Added to an existing deck as one undo step.
     Into { deck_id: u32 },
+    /// Added to the library as one undo step (LIB-03).
+    Library { copies: CopyKind },
 }
 
 // ---------- helpers ----------
@@ -473,17 +477,19 @@ pub fn card_candidates(
 
 /// Saves a reviewed import as a new deck or into an existing one. Matched
 /// lines are kept and unmatched ones skipped unless `choices` say otherwise.
-/// Returns the deck's id.
+/// Returns the deck's id, or nothing for the library.
 #[tauri::command]
+#[allow(clippy::too_many_arguments)]
 pub fn finish_import(
     app: AppHandle,
     state: State<'_, AppState>,
     open: State<'_, OpenDecks>,
     imports: State<'_, Imports>,
+    history: State<'_, CollectionHistory>,
     token: u32,
     choices: Vec<ImportChoice>,
     target: ImportTarget,
-) -> CmdResult<u32> {
+) -> CmdResult<Option<u32>> {
     let list = {
         let mut inner = imports.0.lock().map_err(|_| lock_err())?;
         let at = inner.pending.iter().position(|(t, _)| *t == token);
@@ -542,10 +548,18 @@ pub fn finish_import(
             })?;
             deck_id
         }
+        ImportTarget::Library { copies } => {
+            // Keeps what collection files say: finish, condition, language,
+            // proxies (LIB-07).
+            let items = grimoire_formats::collection::build_library_items(&list, &choices, copies);
+            collection::change(&state, &history, |db| db.add_to_library(&items))?;
+            tracing::info!(lines = items.len(), "import added to the library");
+            return Ok(None);
+        }
     };
     tracing::info!(deck = id, "import saved");
     refresh_pins(&app);
-    Ok(id)
+    Ok(Some(id))
 }
 
 /// The deck written in a format, for the export preview and the clipboard.

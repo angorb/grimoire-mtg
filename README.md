@@ -30,7 +30,7 @@ On first launch Grimoire downloads Scryfall's card data (about 60 MB) once; afte
 | `crates/grimoire-db` | SQLite schema, migrations, queries, FTS |
 | `crates/grimoire-search` | Query parser, SQL generation, facets |
 | `crates/grimoire-synergy` | Tag rules and synergy suggestions |
-| `crates/grimoire-formats` | Deck list import/export |
+| `crates/grimoire-formats` | Deck list and library import/export |
 | `crates/grimoire-images` | Image cache |
 | `src-tauri/` | Tauri app (thin glue) |
 | `ui/` | Svelte 5 + TypeScript frontend |
@@ -51,7 +51,7 @@ Quality bar (what CI runs):
 cargo fmt --all --check
 cargo clippy --workspace --all-targets -- -D warnings
 cargo test --workspace
-npm run ui:lint && npm run ui:check && npm run ui:contrast
+npm run ui:lint && npm run ui:check && npm run ui:test && npm run ui:contrast
 cargo deny check
 ```
 

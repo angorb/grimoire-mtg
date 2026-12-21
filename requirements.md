@@ -152,8 +152,23 @@ Synergy runs locally from card text. Every suggestion shows a short reason so us
 | DECK-10 | P0 | Undo/redo for all deck edits; autosave. |
 | DECK-11 | P1 | **Versions:** save named snapshots ("Before FNM", "v2 cut green") and diff any two versions (adds, removes, changes). |
 | DECK-12 | P1 | **Sample hand / draw test:** draw 7, mulligan, draw next card; opening-hand land statistics (probability of 2–4 lands by turn N). |
-| DECK-13 | P2 | Basic collection tracking ("own / need" per card) and a "missing cards" list. |
+| DECK-13 | P2 | Basic collection tracking ("own / need" per card) and a "missing cards" list. **Covered by LIB-01..08 (§8.1).** |
 | DECK-14 | P1 | Print/PDF proxy sheet and printable decklist (tournament registration style). |
+
+### 8.1 Library (owned cards)
+
+Added 2026-12-20 (M7). The **library** is the list of cards the user owns. Each copy is either **real** or a **proxy**. It is stored with the decks in the user database, so a new card-data download never changes it.
+
+| ID | Pri | Requirement |
+|---|---|---|
+| LIB-01 | P1 | Record owned cards: card, optional printing ("any printing" otherwise), real or proxy, finish (nonfoil, foil, etched), quantity, optional language and condition, and a short note. |
+| LIB-02 | P1 | **Library screen:** list owned cards with real and proxy counts, finish, set and price; filter with the search syntax; edit counts and details in place; undo/redo like deck edits. |
+| LIB-03 | P1 | Add cards from search results and the card details view (button and keyboard), and by pasting a list, which goes through the import review screen (IO-01, IO-08). |
+| LIB-04 | P1 | **On every deck:** each entry shows owned, proxy or missing (icon and words, never color alone), and where else the card is used. Owning a copy covers every deck that uses it; nothing is reserved. |
+| LIB-05 | P1 | **Missing cards:** a per-deck list of cards still needed (counting real and proxy copies, and copies needed across decks), with a total USD price and copy-as-text. |
+| LIB-06 | P1 | Search keys `is:owned`, `is:proxy`, `is:missing` (in the open deck) and `own>=N` (with the usual comparisons), plus an "Only cards I own" toggle on the search screen. |
+| LIB-07 | P1 | Import and export the library as CSV: generic CSV with column mapping (as IO-06), and the Moxfield, Archidekt and ManaBox collection exports. Every format has round-trip tests with fixture files from the real tools (as IO-10). |
+| LIB-08 | P1 | The library is included in the native Grimoire JSON backup (IO-07) and shows a total value from the card data's prices. |
 
 ---
 
@@ -240,7 +255,7 @@ Resolved 2026-12-20.
 | # | Question | Decision |
 |---|---|---|
 | Q1 | Frontend | **Svelte 5 + TypeScript + Vite** |
-| Q2 | Collection tracking | **Later (P2)**: simple own/need counts (DECK-13) |
+| Q2 | Collection tracking | **Later (P2)**: simple own/need counts (DECK-13). *Revised 2026-12-20:* a library of real and proxy copies (LIB-01..08, P1) comes in M7. |
 | Q3 | Format priority | **Commander / Brawl first.** Other formats are supported but get rule polish, hints and tuning after Commander. |
 | Q4 | Synergy data sources | **Local only**: Scryfall data plus Grimoire's own analysis; no outside data |
 | Q5 | Import by URL | **Out of scope**; paste and file import only |
@@ -263,4 +278,5 @@ New open questions go here as they come up.
 | **M4 — Import/Export** | IO-01..04, IO-06..10 | Round-trip tests pass for every P0 format |
 | **M5 — Synergy + Guidance** | SYN-01..04, SYN-09, HELP-01..05, HELP-07 | Tag precision report ≥ 85% on labeled corpus (corpus weighted toward Commander staples); Commander hints appear and dismiss correctly |
 | **M6 — MVP polish** | Accessibility pass, performance budgets, installers | NFR-01..05 met; installers for all 3 OSes |
-| **Post-MVP** | All P1, then P2 | — |
+| **M7 — Library, symbols, thumbnails** | LIB-01..08; symbol icons in card text (NFR-05, IMG-07); grid thumbnails (NFR-03) | Image grid under 300 MB; no raw symbol codes in the UI; library round-trip tests pass for every collection format |
+| **Post-MVP** | Remaining P1, then P2 | — |

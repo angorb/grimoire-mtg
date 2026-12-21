@@ -9,7 +9,7 @@ Measured on 2026-12-21: Apple Silicon Mac (macOS 26), release build, full card d
 | Cold start to usable UI | < 2 s (NFR-01) | **0.26 s** median of 7 (0.31 s wall clock, including process exit) | `scripts/measure-startup.sh` |
 | First-run setup at 50 Mbps | < 3 min (NFR-02) | **≈ 20 s** worked out: 62 MB download ≈ 10 s, plus 8.3 s ingest. Measured on a faster line: 10.3 s end to end. | Clean first run (below) |
 | Ingest alone | < 90 s (NFR-02) | **8.3 s** | `card data ingested … elapsed_ms` in the log |
-| Idle memory | < 300 MB (NFR-03) | **253 MB** after startup (Search screen with its sample results). **301–319 MB** with a deck open beside a card-image grid: over budget, see below. | `scripts/measure-memory.py` |
+| Idle memory | < 300 MB (NFR-03) | **253 MB** after startup (Search screen with its sample results). **292 MB** with a deck open beside a 132-card image grid (M7 thumbnails; 311 MB before). **352 MB** after scrolling through all 132 images and back: over budget, see below. | `scripts/measure-memory.py` |
 | Search with facet counts | < 150 ms (SRCH-08) | p95 26 ms, max 82 ms (M2) | `cargo run --release -p grimoire-search --example search_bench` |
 
 ## Cold start (NFR-01)
@@ -51,6 +51,24 @@ Measured on 2026-12-21:
 | Deck open, result grid with images | 61–64 MB | 64–66 MB | 170–181 MB | 301–312 MB |
 | Same, results as a list (no images) | 64 MB | 16 MB | 167 MB | 250 MB |
 | Grid after scrolling 132 results and back, settled | 64 MB | 66 MB | 186 MB | 316–319 MB |
+
+### With grid thumbnails (M7, 2026-12-20)
+
+The grid and deck stacks now show 336 px thumbnails made from the cached "normal" images (about half the pixels). Measured with the window in front, on a copy of the app data, with the M6 build and the M7 build side by side. "Full scroll" means scrolling with the mouse wheel through all 132 results to the end and back, which reaches more images than the M6 test above.
+
+| State | Build | App | WebKit GPU | WebKit web content | Total |
+|---|---|---|---|---|---|
+| Deck open, grid at top | M6 (full-size images) | 63 MB | 65 MB | 179 MB | 311 MB |
+| Same | M7, thumbnails already cached | 62 MB | 67 MB | 159 MB | **292 MB** |
+| Same | M7, thumbnails made on this view | 74 MB | 67 MB | 159 MB | 305 MB |
+| After a full scroll, settled | M6 | 62 MB | 66 MB | 280 MB | 412 MB |
+| Same | M7, thumbnails already cached | 58 MB | 67 MB | 222 MB | 352 MB |
+
+- Thumbnails are made at most two at a time. Without that limit, a grid's worth decoded at once left the app process at 135 MB.
+- After scrolling, WebKit keeps decoded images that have left the page. Dropping off-screen `<img>` elements doesn't release them, and sending `Cache-Control: no-store` made it worse (tried in the M7 spike). This is why the full-scroll numbers stay over budget.
+- First-time thumbnails are made from images already on disk, so they add no downloads.
+
+### M6 notes
 
 The extra ~50 MB that comes with the image grid sits in WebKit's GPU process. It's released within seconds of the images leaving the page. It doesn't change with how many off-screen images are kept: loading only on-screen images measured the same. Readings also depend on whether the window is visible: WebKit drops drawing surfaces for hidden windows.
 

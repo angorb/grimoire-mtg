@@ -1,6 +1,7 @@
 //! What every reader produces and every writer consumes (IO-01..07).
 
 use grimoire_core::deck::{DeckFormat, Entry, Zone};
+use grimoire_core::library::{Condition, Finish};
 use grimoire_db::card::PrintingInfo;
 
 use crate::line::CardLine;
@@ -102,6 +103,13 @@ pub struct ParsedLine {
     pub oracle_id: Option<String>,
     pub scryfall_id: Option<String>,
     pub mtgo_id: Option<i64>,
+    /// Library details (LIB-07); decks ignore them. `finish` is set only
+    /// when a file says it; `foil` covers both foil and etched.
+    pub finish: Option<Finish>,
+    pub condition: Option<Condition>,
+    /// Scryfall language code (`en`, `ja`, `zhs`…).
+    pub language: Option<String>,
+    pub proxy: bool,
 }
 
 impl ParsedLine {

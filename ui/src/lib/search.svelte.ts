@@ -11,6 +11,7 @@ import {
   type SortKey,
 } from "./bindings";
 import { describeError, unwrap } from "./api";
+import { shell } from "./shell.svelte";
 
 export type View = "grid" | "list";
 
@@ -48,6 +49,8 @@ class SearchState {
   view = $state<View>("grid");
   /** Deck-aware filter (SRCH-09): only cards that fit the open deck. */
   restrict = $state<DeckRestriction | null>(null);
+  /** "Only cards I own" (LIB-06). */
+  ownedOnly = $state(false);
 
   items = $state<ResultItem[]>([]);
   total = $state(0);
@@ -76,6 +79,9 @@ class SearchState {
       offset,
       limit: PAGE,
       restrict: this.restrict,
+      owned_only: this.ownedOnly,
+      // The open deck, for is:missing (LIB-06).
+      deck_id: shell.screen === "decks" ? shell.deckId : null,
     };
   }
 
@@ -131,6 +137,13 @@ class SearchState {
   async toggle(term: string) {
     this.query = await commands.toggleFacet(this.query, term);
     await this.run();
+  }
+
+  /** Runs again when the library changed and the results depend on it. */
+  libraryChanged() {
+    if (!this.started) return;
+    if (this.ownedOnly || /\b(is:(owned|proxy|missing)|own(ed)?[<>=:])/i.test(this.query))
+      void this.run();
   }
 
   setQuery(q: string) {

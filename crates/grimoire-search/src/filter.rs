@@ -128,6 +128,12 @@ pub enum IsKind {
     FullArt,
     Foil,
     NonFoil,
+    /// In the library, real or proxy (LIB-06).
+    Owned,
+    /// At least one proxy in the library.
+    Proxy,
+    /// Missing from the library for the open deck.
+    Missing,
 }
 
 const IS_VALUES: &[(&str, IsKind)] = &[
@@ -157,6 +163,9 @@ const IS_VALUES: &[(&str, IsKind)] = &[
     ("fullart", IsKind::FullArt),
     ("foil", IsKind::Foil),
     ("nonfoil", IsKind::NonFoil),
+    ("owned", IsKind::Owned),
+    ("proxy", IsKind::Proxy),
+    ("missing", IsKind::Missing),
 ];
 
 /// Printing rarity, ordered.
@@ -213,6 +222,8 @@ pub enum Filter {
     Artist(String),
     Is(IsKind),
     Usd(Cmp, f64),
+    /// Copies in the library, real and proxy (`own>=2`, LIB-06).
+    Own(Cmp, u32),
 }
 
 impl Filter {
@@ -256,6 +267,16 @@ impl Filter {
         }
     }
 
+    /// Whether the filter uses `is:missing`, which needs an open deck.
+    pub fn uses_missing(&self) -> bool {
+        match self {
+            Filter::Is(IsKind::Missing) => true,
+            Filter::And(c) | Filter::Or(c) => c.iter().any(Filter::uses_missing),
+            Filter::Not(inner) => inner.uses_missing(),
+            _ => false,
+        }
+    }
+
     /// Set codes used anywhere in the filter, with nothing to point at; callers
     /// match these back to spans with [`set_terms`].
     pub fn set_codes(&self) -> Vec<&str> {
@@ -293,6 +314,7 @@ pub const KEYS: &[(&str, &[&str])] = &[
     ("a", &["artist"]),
     ("is", &[]),
     ("usd", &[]),
+    ("own", &["owned"]),
 ];
 
 /// A tag id from what was typed: `Card draw` and `card-draw` are `card_draw`.
@@ -580,6 +602,13 @@ impl Compiler {
                 }
                 _ => self.fail("usd needs a price, like usd<2 or usd>=0.5.", t.value_span),
             },
+            "own" => match value.parse::<u32>() {
+                Ok(n) => Some(Filter::Own(Cmp::from_op(t.op, Cmp::Ge), n)),
+                _ => self.fail(
+                    "own needs a number of copies, like own>=1 or own=0.",
+                    t.value_span,
+                ),
+            },
             _ => self.fail(format!("Unknown search key “{key}”."), t.key_span),
         }
     }
@@ -593,6 +622,26 @@ pub fn compile(node: &Node) -> Result<Filter, Vec<QueryError>> {
         Some(f) if compiler.errors.is_empty() => Ok(f),
         _ => Err(compiler.errors),
     }
+}
+
+/// Spans of `is:missing` terms (for "needs an open deck" errors).
+pub fn missing_terms(node: &Node) -> Vec<Span> {
+    let mut out = Vec::new();
+    fn walk(n: &Node, out: &mut Vec<Span>) {
+        match n {
+            Node::And(c, _) | Node::Or(c, _) => c.iter().for_each(|x| walk(x, out)),
+            Node::Not(inner, _) => walk(inner, out),
+            Node::Term(t) => {
+                if t.key.as_deref().and_then(canonical_key) == Some("is")
+                    && t.value.trim().eq_ignore_ascii_case("missing")
+                {
+                    out.push(t.span);
+                }
+            }
+        }
+    }
+    walk(node, &mut out);
+    out
 }
 
 /// Spans of `s:` terms with the given code (for "unknown set" errors).

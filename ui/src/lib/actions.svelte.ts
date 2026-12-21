@@ -2,6 +2,7 @@
 
 import type { GuidanceLevel, Theme } from "./bindings";
 import { cardData } from "./cardData.svelte";
+import { collection } from "./collection.svelte";
 import { deck, library } from "./deck.svelte";
 import { exporter } from "./exporter.svelte";
 import { importer } from "./importer.svelte";
@@ -36,6 +37,7 @@ export function showSearch() {
 const SCREENS: [Screen, string][] = [
   ["search", "Search"],
   ["decks", "Decks"],
+  ["library", "Library"],
   ["home", "Card data"],
   ["settings", "Settings"],
   ["about", "About"],
@@ -45,6 +47,7 @@ const TABS: [DeckTab, string][] = [
   ["cards", "Cards"],
   ["stats", "Stats"],
   ["synergy", "Synergy"],
+  ["missing", "Missing cards"],
   ["notes", "Description"],
 ];
 
@@ -125,6 +128,12 @@ export function actions(): Action[] {
       run: () => importer.start("", open),
     },
     {
+      id: "add-list-to-library",
+      label: "Add a list of cards to my library",
+      group: "Library",
+      run: () => importer.start("", null, null, true),
+    },
+    {
       id: "check-updates",
       label: "Check for new card data",
       group: "Card data",
@@ -146,6 +155,25 @@ export function actions(): Action[] {
       run: () => updateSettings({ guidance_level: level }),
     })),
   ];
+
+  if (shell.screen === "library") {
+    out.push(
+      {
+        id: "undo",
+        label: "Undo library change",
+        group: "Library",
+        keys: "Mod+Z",
+        run: () => collection.undo(),
+      },
+      {
+        id: "redo",
+        label: "Redo library change",
+        group: "Library",
+        keys: "Shift+Mod+Z",
+        run: () => collection.redo(),
+      },
+    );
+  }
 
   if (open) {
     out.push(

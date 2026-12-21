@@ -1,5 +1,6 @@
 //! The Grimoire desktop app: Tauri glue over the grimoire-* crates (ARCH-01).
 
+mod collection;
 mod commands;
 mod data;
 mod decks;
@@ -86,6 +87,16 @@ pub fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             io::export_deck,
             io::save_export,
             io::open_import_file,
+            collection::collection_list,
+            collection::collection_add,
+            collection::collection_update,
+            collection::collection_remove,
+            collection::collection_undo,
+            collection::collection_redo,
+            collection::collection_choices,
+            collection::collection_formats,
+            collection::collection_export,
+            collection::save_collection_export,
         ])
         .events(collect_events![data::DataJobEvent, data::UpdateStatusEvent])
 }
@@ -158,6 +169,7 @@ pub fn run() -> anyhow::Result<()> {
         })
         .manage(data::DataJob::default())
         .manage(decks::OpenDecks::default())
+        .manage(collection::CollectionHistory::default())
         .manage(io::Imports::default())
         .invoke_handler(builder.invoke_handler())
         .register_asynchronous_uri_scheme_protocol(images::SCHEME, |ctx, request, responder| {

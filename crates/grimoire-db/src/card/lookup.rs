@@ -225,6 +225,45 @@ impl CardDb {
         Ok(stmt.query_row([oracle_id], printing_row).optional()?)
     }
 
+    /// The USD price of one copy in a finish (LIB-02, LIB-08): the given
+    /// printing, or the card's default printing when there is none. Falls back
+    /// to whichever price the printing has when there is none for the finish.
+    pub fn finish_price(
+        &self,
+        oracle_id: &str,
+        printing_id: Option<&str>,
+        finish: grimoire_core::library::Finish,
+    ) -> Result<Option<f64>, DbError> {
+        use grimoire_core::library::Finish;
+        let column = match finish {
+            Finish::Nonfoil => "p.price_usd",
+            Finish::Foil => "p.price_usd_foil",
+            Finish::Etched => "p.price_usd_etched",
+        };
+        let price =
+            format!("COALESCE({column}, p.price_usd, p.price_usd_foil, p.price_usd_etched)");
+        if let Some(id) = printing_id {
+            let mut stmt = self.conn().prepare_cached(&format!(
+                "SELECT {price} FROM printings p JOIN cards c ON c.id = p.card_id
+                 WHERE p.scryfall_id = ?1 AND c.oracle_id = ?2"
+            ))?;
+            if let Some(found) = stmt
+                .query_row(params![id, oracle_id], |r| r.get::<_, Option<f64>>(0))
+                .optional()?
+            {
+                return Ok(found);
+            }
+        }
+        let mut stmt = self.conn().prepare_cached(&format!(
+            "SELECT {price} FROM printings p JOIN cards c ON c.id = p.card_id
+             WHERE c.oracle_id = ?1 ORDER BY p.pref LIMIT 1"
+        ))?;
+        Ok(stmt
+            .query_row([oracle_id], |r| r.get::<_, Option<f64>>(0))
+            .optional()?
+            .flatten())
+    }
+
     /// Every English printing of a card, newest first (printing picker).
     pub fn printings_of(&self, oracle_id: &str) -> Result<Vec<PrintingInfo>, DbError> {
         let mut stmt = self.conn().prepare_cached(&format!(

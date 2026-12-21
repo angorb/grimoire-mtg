@@ -2,6 +2,7 @@
 //! sort, facet and page in memory (SRCH-01..09).
 
 use std::cmp::Ordering;
+use std::collections::{HashMap, HashSet};
 use std::sync::Mutex;
 use std::time::Instant;
 
@@ -12,8 +13,11 @@ use serde::{Deserialize, Serialize};
 
 use crate::SearchError;
 use crate::facets::{self, FacetGroup, Matches};
-use crate::filter::{Cmp, ColorField, ColorQuery, Filter, LegalStatus, compile, set_terms};
+use crate::filter::{
+    Cmp, ColorField, ColorQuery, Filter, IsKind, LegalStatus, compile, missing_terms, set_terms,
+};
 use crate::index::{CardIndex, RARITY_NAMES};
+use crate::library::{self, SharedLibrary};
 use crate::sql::{PRICE_SQL, register_functions, where_clause};
 use crate::syntax::{Node, QueryError, parse};
 
@@ -70,6 +74,13 @@ pub struct SearchRequest {
     pub limit: u32,
     #[serde(default)]
     pub restrict: Option<DeckRestriction>,
+    /// The open deck, for `is:missing` (LIB-06). The app fills in its
+    /// missing cards with [`Searcher::set_missing`] before searching.
+    #[serde(default)]
+    pub deck_id: Option<u32>,
+    /// "Only cards I own" (LIB-06): the same as adding `is:owned`.
+    #[serde(default)]
+    pub owned_only: bool,
 }
 
 fn default_limit() -> u32 {
@@ -147,6 +158,8 @@ pub struct SearchResponse {
 /// The ordered results of the last query, so paging does not search again.
 struct Cached {
     key: SearchRequest,
+    /// Library generation the results were computed with.
+    library: u64,
     order: Vec<(u32, u32)>, // (print position, matching printings)
     card_total: u32,
     facets: Vec<FacetGroup>,
@@ -156,16 +169,44 @@ struct Cached {
 pub struct Searcher {
     index: CardIndex,
     last: Mutex<Option<Cached>>,
+    library: SharedLibrary,
 }
 
 impl Searcher {
     /// Loads the in-memory index and registers SQL functions on `db`.
     pub fn load(db: &CardDb) -> Result<Self, SearchError> {
         register_functions(db.conn())?;
+        let library = SharedLibrary::default();
+        library::register(db.conn(), &library)?;
         Ok(Searcher {
             index: CardIndex::load(db)?,
             last: Mutex::new(None),
+            library,
         })
+    }
+
+    fn library_generation(&self) -> u64 {
+        self.library.read().map(|v| v.generation).unwrap_or(0)
+    }
+
+    /// Replaces the library snapshot: (real, proxy) copies per Oracle id.
+    pub fn set_library(&self, owned: HashMap<String, (u32, u32)>) {
+        if let Ok(mut v) = self.library.write()
+            && v.owned != owned
+        {
+            v.owned = owned;
+            v.generation += 1;
+        }
+    }
+
+    /// Sets the open deck's missing cards, or `None` when no deck is open.
+    pub fn set_missing(&self, missing: Option<HashSet<String>>) {
+        if let Ok(mut v) = self.library.write()
+            && v.missing != missing
+        {
+            v.missing = missing;
+            v.generation += 1;
+        }
     }
 
     pub fn index(&self) -> &CardIndex {
@@ -183,11 +224,12 @@ impl Searcher {
             ..req.clone()
         };
 
-        let cached = self
-            .last
-            .lock()
-            .ok()
-            .and_then(|mut guard| guard.take().filter(|c| c.key == key));
+        let cached = self.last.lock().ok().and_then(|mut guard| {
+            let generation = self.library_generation();
+            guard
+                .take()
+                .filter(|c| c.key == key && c.library == generation)
+        });
         let cached = match cached {
             Some(c) => c,
             None => match self.run(db, req)? {
@@ -227,6 +269,30 @@ impl Searcher {
         Ok(response)
     }
 
+    /// Oracle ids of every card matching a query, for filtering a list the
+    /// caller already has, such as the library (LIB-02). `Ok(None)` for an
+    /// empty query (everything matches).
+    #[allow(clippy::type_complexity)]
+    pub fn matching_cards(
+        &self,
+        db: &CardDb,
+        query: &str,
+    ) -> Result<Result<Option<HashSet<String>>, Vec<QueryProblem>>, SearchError> {
+        let filter = match self.prepare(query) {
+            Ok((_, Some(filter))) => filter,
+            Ok((_, None)) => return Ok(Ok(None)),
+            Err(problems) => return Ok(Err(problems)),
+        };
+        let sql = where_clause(Some(&filter));
+        let text = format!(
+            "SELECT DISTINCT c.oracle_id FROM printings p JOIN cards c ON c.id = p.card_id WHERE {}",
+            sql.text
+        );
+        let mut stmt = db.conn().prepare_cached(&text)?;
+        let rows = stmt.query_map(params_from_iter(sql.params.iter()), |r| r.get(0))?;
+        Ok(Ok(Some(rows.collect::<Result<HashSet<String>, _>>()?)))
+    }
+
     /// Parses and validates; `Err(problems)` for a query that cannot run.
     fn prepare(&self, query: &str) -> Result<(Option<Node>, Option<Filter>), Vec<QueryProblem>> {
         let problem = |e: &QueryError| QueryProblem::from_error(query, e);
@@ -236,6 +302,19 @@ impl Searcher {
         };
         let filter = compile(&node).map_err(|errs| errs.iter().map(problem).collect::<Vec<_>>())?;
         let mut problems = Vec::new();
+        let no_deck = self
+            .library
+            .read()
+            .map(|v| v.missing.is_none())
+            .unwrap_or(true);
+        if no_deck && filter.uses_missing() {
+            for span in missing_terms(&node) {
+                problems.push(problem(&QueryError::new(
+                    "is:missing works while a deck is open: it finds cards the deck needs and your library lacks.",
+                    span,
+                )));
+            }
+        }
         for code in filter.set_codes() {
             if !self.index.has_set(code) {
                 for span in set_terms(&node, code) {
@@ -259,6 +338,9 @@ impl Searcher {
         db: &CardDb,
         req: &SearchRequest,
     ) -> Result<Result<Cached, Vec<QueryProblem>>, SearchError> {
+        // Read before searching: a change during the search makes the
+        // result stale, and the next search runs again.
+        let generation = self.library_generation();
         let (node, filter) = match self.prepare(&req.query) {
             Ok(v) => v,
             Err(problems) => return Ok(Err(problems)),
@@ -279,6 +361,9 @@ impl Searcher {
                     ColorQuery::Set(Cmp::Le, identity),
                 ));
             }
+        }
+        if req.owned_only {
+            parts.push(Filter::Is(IsKind::Owned));
         }
         let combined = match parts.len() {
             0 => None,
@@ -354,6 +439,7 @@ impl Searcher {
         }
 
         Ok(Ok(Cached {
+            library: generation,
             key: SearchRequest {
                 offset: 0,
                 limit: 0,

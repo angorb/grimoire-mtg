@@ -1,6 +1,7 @@
 //! Search over the fixture card database (SRCH-01..09). Commander-heavy.
 #![allow(clippy::unwrap_used, clippy::expect_used)] // test helpers
 
+use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 
@@ -547,4 +548,113 @@ fn tag_key_and_facet() {
     assert_eq!(ramp.label, "Ramp");
     assert_eq!(ramp.term, "tag:ramp");
     assert!(ramp.selected);
+}
+
+/// Oracle id of a card by exact name.
+fn oracle_id(db: &CardDb, s: &Searcher, name: &str) -> String {
+    let r = s.search(db, &req(&format!("!\"{name}\""))).unwrap();
+    r.items[0].oracle_id.clone()
+}
+
+fn names_with(db: &CardDb, s: &Searcher, q: &str) -> Vec<String> {
+    let r = s.search(db, &req(q)).unwrap();
+    assert!(r.problems.is_empty(), "{q}: {:?}", r.problems);
+    r.items.into_iter().map(|i| i.name).collect()
+}
+
+#[test]
+fn library_keys() {
+    let (db, s) = open();
+    let ring = oracle_id(&db, &s, "Sol Ring");
+    let bolt = oracle_id(&db, &s, "Lightning Bolt");
+    let elves = oracle_id(&db, &s, "Llanowar Elves");
+    assert!(names_with(&db, &s, "is:owned").is_empty());
+
+    s.set_library(HashMap::from([
+        (ring.clone(), (1, 0)),
+        (bolt.clone(), (2, 1)),
+        (elves.clone(), (0, 1)),
+    ]));
+    assert_eq!(
+        names_with(&db, &s, "is:owned"),
+        ["Lightning Bolt", "Llanowar Elves", "Sol Ring"]
+    );
+    assert_eq!(
+        names_with(&db, &s, "is:proxy"),
+        ["Lightning Bolt", "Llanowar Elves"]
+    );
+    assert_eq!(names_with(&db, &s, "own>=2"), ["Lightning Bolt"]);
+    assert_eq!(
+        names_with(&db, &s, "owned=1"),
+        ["Llanowar Elves", "Sol Ring"]
+    );
+    assert_eq!(names_with(&db, &s, "is:owned t:artifact"), ["Sol Ring"]);
+    let not_owned = names_with(&db, &s, "-is:owned t:artifact");
+    assert!(!not_owned.iter().any(|n| n == "Sol Ring"));
+    assert!(
+        names_with(&db, &s, "own=0")
+            .iter()
+            .any(|n| n == "Command Tower")
+    );
+
+    let only = s
+        .search(
+            &db,
+            &SearchRequest {
+                owned_only: true,
+                ..req("t:artifact")
+            },
+        )
+        .unwrap();
+    let only: Vec<_> = only.items.into_iter().map(|i| i.name).collect();
+    assert_eq!(only, ["Sol Ring"]);
+
+    // A library change is seen by the next search, not hidden by the cache.
+    s.set_library(HashMap::new());
+    assert!(names_with(&db, &s, "is:owned").is_empty());
+}
+
+#[test]
+fn missing_needs_an_open_deck() {
+    let (db, s) = open();
+    let r = s.search(&db, &req("t:land is:missing")).unwrap();
+    assert_eq!(r.problems.len(), 1);
+    assert_eq!(
+        (r.problems[0].start, r.problems[0].end),
+        (7, 17),
+        "underlines the is:missing term"
+    );
+
+    let tower = oracle_id(&db, &s, "Command Tower");
+    s.set_missing(Some(HashSet::from([tower])));
+    assert_eq!(names_with(&db, &s, "is:missing"), ["Command Tower"]);
+    s.set_missing(Some(HashSet::new()));
+    assert!(names_with(&db, &s, "is:missing").is_empty());
+}
+
+#[test]
+fn own_needs_a_number() {
+    let r = run(req("own>=lots"));
+    assert_eq!(r.problems.len(), 1);
+    assert!(r.problems[0].message.contains("own needs a number"));
+}
+
+#[test]
+fn matching_cards_for_filtering_lists() {
+    let (db, s) = open();
+    let ring = oracle_id(&db, &s, "Sol Ring");
+    let found = s
+        .matching_cards(&db, "t:artifact mv=1")
+        .unwrap()
+        .unwrap()
+        .unwrap();
+    assert!(found.contains(&ring));
+    assert!(s.matching_cards(&db, "").unwrap().unwrap().is_none());
+    assert_eq!(
+        s.matching_cards(&db, "tpye:elf")
+            .unwrap()
+            .unwrap_err()
+            .len(),
+        1
+    );
 }

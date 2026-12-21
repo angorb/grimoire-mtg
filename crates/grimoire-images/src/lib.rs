@@ -13,7 +13,11 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use rusqlite::{Connection, OptionalExtension, params};
 use time::OffsetDateTime;
 
-/// Card image sizes as Scryfall names them (IMG-03).
+mod thumb;
+pub use thumb::{THUMB_WIDTH, ThumbError, Thumbnail, make_thumbnail};
+
+/// Card image sizes as Scryfall names them (IMG-03), plus `thumb`: a grid
+/// thumbnail made locally from `normal`, never downloaded (M7, NFR-03).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum ImageSize {
     Small,
@@ -21,6 +25,7 @@ pub enum ImageSize {
     Large,
     Png,
     ArtCrop,
+    Thumb,
 }
 
 impl ImageSize {
@@ -31,6 +36,7 @@ impl ImageSize {
             ImageSize::Large => "large",
             ImageSize::Png => "png",
             ImageSize::ArtCrop => "art_crop",
+            ImageSize::Thumb => "thumb",
         }
     }
 
@@ -41,6 +47,7 @@ impl ImageSize {
             "large" => ImageSize::Large,
             "png" => ImageSize::Png,
             "art_crop" => ImageSize::ArtCrop,
+            "thumb" => ImageSize::Thumb,
             _ => return None,
         })
     }
@@ -417,6 +424,11 @@ mod tests {
                 printing_id: ID.into(),
                 size: ImageSize::Normal,
                 face: 1,
+            },
+            ImageKey::Card {
+                printing_id: ID.into(),
+                size: ImageSize::Thumb,
+                face: 0,
             },
             ImageKey::Symbol("{W/U}".into()),
             ImageKey::Symbol("{½}".into()),

@@ -780,3 +780,46 @@ fn cards_by_tag_respect_identity_and_format() {
     let by_card = db.tags_for([sol.oracle_id.as_str()]).unwrap();
     assert_eq!(by_card[&sol.oracle_id], sol.tags);
 }
+
+#[test]
+fn finish_prices_pick_the_finish_column() {
+    use grimoire_core::library::Finish;
+    let tmp = tempfile::tempdir().unwrap();
+    let store = CardStore::new(tmp.path()).unwrap();
+    ingest_fixture(&store);
+    let db = open(&store);
+    // A printing with both a nonfoil and a foil price.
+    let (oracle, id, usd, foil): (String, String, f64, f64) = db
+        .conn()
+        .query_row(
+            "SELECT c.oracle_id, p.scryfall_id, p.price_usd, p.price_usd_foil
+             FROM printings p JOIN cards c ON c.id = p.card_id
+             WHERE p.price_usd IS NOT NULL AND p.price_usd_foil IS NOT NULL
+               AND p.price_usd <> p.price_usd_foil LIMIT 1",
+            [],
+            |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)),
+        )
+        .unwrap();
+    let price = |f| db.finish_price(&oracle, Some(&id), f).unwrap();
+    assert_eq!(price(Finish::Nonfoil), Some(usd));
+    assert_eq!(price(Finish::Foil), Some(foil));
+    // No etched price: falls back to the nonfoil one.
+    let etched: Option<f64> = one(
+        &db,
+        "SELECT price_usd_etched FROM printings WHERE scryfall_id = ?1",
+        [&id],
+    );
+    if etched.is_none() {
+        assert_eq!(price(Finish::Etched), Some(usd));
+    }
+    // Any printing: the default printing's price.
+    assert!(
+        db.finish_price(&oracle, None, Finish::Nonfoil)
+            .unwrap()
+            .is_some()
+    );
+    assert_eq!(
+        db.finish_price("no-such-card", None, Finish::Foil).unwrap(),
+        None
+    );
+}

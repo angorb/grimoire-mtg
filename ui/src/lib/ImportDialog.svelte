@@ -83,9 +83,11 @@
 >
   <div class="body">
     <h2 id="import-title">
-      {importer.intoDeck && importer.target === "into"
-        ? `Add cards to ${importer.intoDeck.name}`
-        : "Import a deck list"}
+      {importer.target === "library"
+        ? "Add cards to your library"
+        : importer.intoDeck && importer.target === "into"
+          ? `Add cards to ${importer.intoDeck.name}`
+          : "Import a deck list"}
     </h2>
 
     {#if importer.error}
@@ -160,10 +162,26 @@
             <input type="radio" bind:group={importer.target} value="into" />
             Add to <strong>{importer.intoDeck.name}</strong> (one undo step)
           </label>
-          <label class="radio">
-            <input type="radio" bind:group={importer.target} value="new" />
-            A new deck
-          </label>
+        {/if}
+        <label class="radio">
+          <input type="radio" bind:group={importer.target} value="new" />
+          A new deck
+        </label>
+        <label class="radio">
+          <input type="radio" bind:group={importer.target} value="library" />
+          Cards I own (my library)
+        </label>
+        {#if importer.target === "library"}
+          <div class="row" role="group" aria-label="Copies">
+            <label class="radio">
+              <input type="radio" bind:group={importer.copies} value="real" />
+              Real cards
+            </label>
+            <label class="radio">
+              <input type="radio" bind:group={importer.copies} value="proxy" />
+              Proxies
+            </label>
+          </div>
         {/if}
         {#if importer.target === "new"}
           <div class="row">
@@ -261,9 +279,11 @@
           disabled={importer.busy || importer.cards === 0}
           onclick={() => importer.save()}
         >
-          {importer.target === "into" && importer.intoDeck
-            ? `Add ${importer.cards} cards`
-            : `Create deck with ${importer.cards} cards`}
+          {importer.target === "library"
+            ? `Add ${importer.cards} to my library`
+            : importer.target === "into" && importer.intoDeck
+              ? `Add ${importer.cards} cards`
+              : `Create deck with ${importer.cards} cards`}
         </button>
       </div>
     {/if}

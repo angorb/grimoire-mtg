@@ -113,9 +113,9 @@ export const commands = {
 	/**
 	 * Saves a reviewed import as a new deck or into an existing one. Matched
 	 * lines are kept and unmatched ones skipped unless `choices` say otherwise.
-	 * Returns the deck's id.
+	 * Returns the deck's id, or nothing for the library.
 	 */
-	finishImport: (token: number, choices: ImportChoice[], target: ImportTarget_Deserialize, options?: InvokeOptions) => typedError<number, AppError>(__TAURI_INVOKE("finish_import", { token, choices, target }, options)),
+	finishImport: (token: number, choices: ImportChoice[], target: ImportTarget_Deserialize, options?: InvokeOptions) => typedError<number | null, AppError>(__TAURI_INVOKE("finish_import", { token, choices, target }, options)),
 	/** The deck written in a format, for the export preview and the clipboard. */
 	exportDeck: (id: number, format: string, options?: InvokeOptions) => typedError<string, AppError>(__TAURI_INVOKE("export_deck", { id, format }, options)),
 	/**
@@ -128,6 +128,25 @@ export const commands = {
 	 * user cancels.
 	 */
 	openImportFile: (options?: InvokeOptions) => typedError<ImportFile | null, AppError>(__TAURI_INVOKE("open_import_file", undefined, options)),
+	/** The library, filtered with the search syntax (LIB-02). */
+	collectionList: (query: string, options?: InvokeOptions) => typedError<CollectionView_Serialize, AppError>(__TAURI_INVOKE("collection_list", { query }, options)),
+	/** Adds copies (LIB-03). Matching lines add up. */
+	collectionAdd: (items: LibraryItem_Deserialize[], query: string, options?: InvokeOptions) => typedError<CollectionView_Serialize, AppError>(__TAURI_INVOKE("collection_add", { items, query }, options)),
+	/** Changes a line's details or count; matching another line merges them. */
+	collectionUpdate: (id: number, item: LibraryItem_Deserialize, query: string, options?: InvokeOptions) => typedError<CollectionView_Serialize, AppError>(__TAURI_INVOKE("collection_update", { id, item, query }, options)),
+	/** Removes lines. */
+	collectionRemove: (ids: number[], query: string, options?: InvokeOptions) => typedError<CollectionView_Serialize, AppError>(__TAURI_INVOKE("collection_remove", { ids, query }, options)),
+	collectionUndo: (query: string, options?: InvokeOptions) => typedError<CollectionView_Serialize, AppError>(__TAURI_INVOKE("collection_undo", { query }, options)),
+	collectionRedo: (query: string, options?: InvokeOptions) => typedError<CollectionView_Serialize, AppError>(__TAURI_INVOKE("collection_redo", { query }, options)),
+	collectionChoices: (options?: InvokeOptions) => __TAURI_INVOKE<CollectionChoices>("collection_choices", undefined, options),
+	collectionFormats: (options?: InvokeOptions) => __TAURI_INVOKE<CollectionFormatInfo[]>("collection_formats", undefined, options),
+	/** The library as a file's text, for the preview and the clipboard. */
+	collectionExport: (format: string, options?: InvokeOptions) => typedError<CollectionExportView, AppError>(__TAURI_INVOKE("collection_export", { format }, options)),
+	/**
+	 * Saves the library to a file the user picks. Returns the path, or nothing
+	 * when canceled.
+	 */
+	saveCollectionExport: (format: string, options?: InvokeOptions) => typedError<string | null, AppError>(__TAURI_INVOKE("save_collection_export", { format }, options)),
 };
 
 /** Events */
@@ -204,6 +223,110 @@ export type CandidateView = {
 	score: number,
 };
 
+/**  The choices the editor offers. */
+export type CollectionChoices = {
+	conditions: Condition[],
+	finishes: Finish[],
+	/**  Language codes as Scryfall writes them, with names. */
+	languages: ([string, string])[],
+};
+
+export type CollectionExportView = {
+	text: string,
+	proxies_left_out: number,
+};
+
+export type CollectionFormatInfo = {
+	id: string,
+	label: string,
+	/**  False when the tool has no place for proxies, which are then left out. */
+	has_proxies: boolean,
+};
+
+/**  One library line as the Library screen shows it. */
+export type CollectionRow = CollectionRow_Serialize | CollectionRow_Deserialize;
+
+/**  One library line as the Library screen shows it. */
+export type CollectionRow_Deserialize = {
+	id: number,
+	item: LibraryItem_Deserialize,
+	/**  False when the card is missing from the current card data. */
+	known: boolean,
+	mana_cost?: string | null,
+	type_line: string,
+	/**  The printing to show: the line's own, else the card's default one. */
+	shown_printing?: string | null,
+	set_code?: string | null,
+	collector_number?: string | null,
+	image_faces: number,
+	/**  Price of one copy in this finish (USD). */
+	price_usd?: number | null,
+	added_at: string,
+};
+
+/**  One library line as the Library screen shows it. */
+export type CollectionRow_Serialize = {
+	id: number,
+	item: LibraryItem_Serialize,
+	/**  False when the card is missing from the current card data. */
+	known: boolean,
+	mana_cost: string | null,
+	type_line: string,
+	/**  The printing to show: the line's own, else the card's default one. */
+	shown_printing: string | null,
+	set_code: string | null,
+	collector_number: string | null,
+	image_faces: number,
+	/**  Price of one copy in this finish (USD). */
+	price_usd: number | null,
+	added_at: string,
+};
+
+/**  The Library screen. */
+export type CollectionView = CollectionView_Serialize | CollectionView_Deserialize;
+
+/**  The Library screen. */
+export type CollectionView_Deserialize = {
+	/**  Lines matching the filter, by name. */
+	rows: CollectionRow_Deserialize[],
+	/**  Problems with the filter query; rows are then unfiltered. */
+	problems: QueryProblem[],
+	/**  Totals over the whole library, not just the shown rows. */
+	real: number,
+	proxy: number,
+	cards: number,
+	lines: number,
+	/**  Value of the real copies (USD); proxies have no value. */
+	real_usd: number | null,
+	/**  Lines without a price, left out of the value. */
+	unpriced: number,
+	/**  Date of the card data the prices come from. */
+	prices_as_of?: string | null,
+	can_undo: boolean,
+	can_redo: boolean,
+};
+
+/**  The Library screen. */
+export type CollectionView_Serialize = {
+	/**  Lines matching the filter, by name. */
+	rows: CollectionRow_Serialize[],
+	/**  Problems with the filter query; rows are then unfiltered. */
+	problems: QueryProblem[],
+	/**  Totals over the whole library, not just the shown rows. */
+	real: number,
+	proxy: number,
+	cards: number,
+	lines: number,
+	/**  Value of the real copies (USD); proxies have no value. */
+	real_usd: number | null,
+	/**  Lines without a price, left out of the value. */
+	unpriced: number,
+	/**  Date of the card data the prices come from. */
+	prices_as_of: string | null,
+	can_undo: boolean,
+	can_redo: boolean,
+};
+
 /**  One of the five Magic colors. */
 export type Color = "W" | "U" | "B" | "R" | "G";
 
@@ -216,6 +339,35 @@ export type ColorNeed = {
 	/**  Nonland cards that produce the color (rocks, dorks, rituals). */
 	other_sources: number,
 };
+
+/**  A physical card's condition, as card shops grade it. */
+export type Condition = 
+/**  Near mint. */
+"NM" | 
+/**  Lightly played. */
+"LP" | 
+/**  Moderately played. */
+"MP" | 
+/**  Heavily played. */
+"HP" | 
+/**  Damaged. */
+"DMG";
+
+/**  A real card or a proxy. */
+export type CopyKind = "real" | "proxy";
+
+/**  How well the library covers a card a deck needs. */
+export type Coverage = 
+/**  Enough real copies. */
+"owned" | 
+/**  Enough copies only when proxies count. */
+"proxy" | 
+/**  Some copies, not enough. */
+"partial" | 
+/**  No copies. */
+"missing" | 
+/**  A basic land: never counted as missing. */
+"basic";
 
 export type CsvColumns = {
 	headers: string[],
@@ -470,6 +622,11 @@ export type DeckView_Deserialize = {
 	tag_suggestions: string[],
 	/**  Deck hints for the Stats tab (HELP-02); empty at guidance level Off. */
 	hints: HintView_Deserialize[],
+	/**
+	 *  Cards still needed from the library (LIB-05); `None` while the
+	 *  library is empty.
+	 */
+	missing?: MissingView_Deserialize | null,
 };
 
 export type DeckView_Serialize = {
@@ -493,6 +650,11 @@ export type DeckView_Serialize = {
 	tag_suggestions: string[],
 	/**  Deck hints for the Stats tab (HELP-02); empty at guidance level Off. */
 	hints: HintView_Serialize[],
+	/**
+	 *  Cards still needed from the library (LIB-05); `None` while the
+	 *  library is empty.
+	 */
+	missing: MissingView_Serialize | null,
 };
 
 /**  One card in one zone (DECK-05, DECK-06). */
@@ -502,6 +664,23 @@ export type Entry = Entry_Serialize | Entry_Deserialize;
 export type EntryKey = {
 	zone: Zone,
 	oracle_id: string,
+};
+
+/**  One deck card against the library (LIB-04). */
+export type EntryOwnership = {
+	coverage: Coverage,
+	/**  Copies this deck uses, over every zone but the maybeboard. */
+	need: number,
+	real: number,
+	proxy: number,
+	missing: number,
+	/**  Other decks (outside the trash) that use the card. */
+	other_decks: string[],
+	/**
+	 *  Copies all decks use together; more than `real + proxy` means you
+	 *  can't build every deck at once.
+	 */
+	all_decks_need: number,
 };
 
 export type EntryView = EntryView_Serialize | EntryView_Deserialize;
@@ -539,6 +718,11 @@ export type EntryView_Deserialize = {
 	 *  (DECK-05). Offered in the entry editor, never applied by themselves.
 	 */
 	suggested_tags: string[],
+	/**
+	 *  The card against the library (LIB-04); `None` while the library is
+	 *  empty or for maybeboard-only cards.
+	 */
+	ownership?: EntryOwnership | null,
 };
 
 export type EntryView_Serialize = {
@@ -574,6 +758,11 @@ export type EntryView_Serialize = {
 	 *  (DECK-05). Offered in the entry editor, never applied by themselves.
 	 */
 	suggested_tags: string[],
+	/**
+	 *  The card against the library (LIB-04); `None` while the library is
+	 *  empty or for maybeboard-only cards.
+	 */
+	ownership: EntryOwnership | null,
 };
 
 /**  One card in one zone (DECK-05, DECK-06). */
@@ -632,6 +821,9 @@ export type FacetValue = {
 	count: number,
 	selected: boolean,
 };
+
+/**  A card's finish. */
+export type Finish = "nonfoil" | "foil" | "etched";
 
 /**  Folders the user can open from Settings. */
 export type Folder = "data" | "cache" | "logs";
@@ -784,13 +976,17 @@ export type ImportTarget_Deserialize =
 /**  A new deck. */
 { kind: "new"; name: string; format: DeckFormat; folder_id?: number | null } | 
 /**  Added to an existing deck as one undo step. */
-{ kind: "into"; deck_id: number };
+{ kind: "into"; deck_id: number } | 
+/**  Added to the library as one undo step (LIB-03). */
+{ kind: "library"; copies: CopyKind };
 
 export type ImportTarget_Serialize = 
 /**  A new deck. */
 { kind: "new"; name: string; format: DeckFormat; folder_id: number | null } | 
 /**  Added to an existing deck as one undo step. */
-{ kind: "into"; deck_id: number };
+{ kind: "into"; deck_id: number } | 
+/**  Added to the library as one undo step (LIB-03). */
+{ kind: "library"; copies: CopyKind };
 
 /**  Installed data, for the home screen and Settings (DATA-08). */
 export type InstalledData = InstalledData_Serialize | InstalledData_Deserialize;
@@ -824,6 +1020,41 @@ export type JobStep = "fetching_index" | "downloading_cards" | "downloading_ruli
 
 export type Library = Library_Serialize | Library_Deserialize;
 
+/**  One line of the library: some copies of a card that share every detail. */
+export type LibraryItem = LibraryItem_Serialize | LibraryItem_Deserialize;
+
+/**  One line of the library: some copies of a card that share every detail. */
+export type LibraryItem_Deserialize = {
+	oracle_id: string,
+	/**  The card's name when it was added, shown if the card data lacks it. */
+	name: string,
+	/**  Scryfall id of the printing; `None` means "any printing". */
+	printing_id?: string | null,
+	kind: CopyKind,
+	finish: Finish,
+	/**  Language code as Scryfall writes it (`en`, `ja`, …). */
+	language: string,
+	condition?: Condition | null,
+	quantity: number,
+	note: string,
+};
+
+/**  One line of the library: some copies of a card that share every detail. */
+export type LibraryItem_Serialize = {
+	oracle_id: string,
+	/**  The card's name when it was added, shown if the card data lacks it. */
+	name: string,
+	/**  Scryfall id of the printing; `None` means "any printing". */
+	printing_id: string | null,
+	kind: CopyKind,
+	finish: Finish,
+	/**  Language code as Scryfall writes it (`en`, `ja`, …). */
+	language: string,
+	condition: Condition | null,
+	quantity: number,
+	note: string,
+};
+
 export type Library_Deserialize = {
 	folders: FolderInfo_Deserialize[],
 	decks: DeckInfo_Deserialize[],
@@ -842,6 +1073,53 @@ export type ListFormatInfo = {
 };
 
 export type MatchHow = "exact" | "loose" | "by_id" | "fuzzy";
+
+export type MissingCard = MissingCard_Serialize | MissingCard_Deserialize;
+
+export type MissingCard_Deserialize = {
+	oracle_id: string,
+	name: string,
+	missing: number,
+	/**  Price of one copy (USD). */
+	price_usd?: number | null,
+};
+
+export type MissingCard_Serialize = {
+	oracle_id: string,
+	name: string,
+	missing: number,
+	/**  Price of one copy (USD). */
+	price_usd: number | null,
+};
+
+/**  Cards the deck still needs (LIB-05). */
+export type MissingView = MissingView_Serialize | MissingView_Deserialize;
+
+/**  Cards the deck still needs (LIB-05). */
+export type MissingView_Deserialize = {
+	cards: MissingCard_Deserialize[],
+	/**  Copies missing in all. */
+	copies: number,
+	/**  Total price of the missing copies, from the card data (USD). */
+	total_usd: number | null,
+	/**  Cards without a price, left out of the total. */
+	unpriced: number,
+	/**  `<count> <name>` lines, to copy. */
+	text: string,
+};
+
+/**  Cards the deck still needs (LIB-05). */
+export type MissingView_Serialize = {
+	cards: MissingCard_Serialize[],
+	/**  Copies missing in all. */
+	copies: number,
+	/**  Total price of the missing copies, from the card data (USD). */
+	total_usd: number | null,
+	/**  Cards without a price, left out of the total. */
+	unpriced: number,
+	/**  `<count> <name>` lines, to copy. */
+	text: string,
+};
 
 /**  An entry as it was, at its position in the deck (for undo). */
 export type PlacedEntry = PlacedEntry_Serialize | PlacedEntry_Deserialize;
@@ -973,6 +1251,13 @@ export type SearchRequest_Deserialize = {
 	offset?: number,
 	limit?: number,
 	restrict?: DeckRestriction_Deserialize | null,
+	/**
+	 *  The open deck, for `is:missing` (LIB-06). The app fills in its
+	 *  missing cards with [`Searcher::set_missing`] before searching.
+	 */
+	deck_id?: number | null,
+	/**  "Only cards I own" (LIB-06): the same as adding `is:owned`. */
+	owned_only?: boolean,
 };
 
 export type SearchRequest_Serialize = {
@@ -983,6 +1268,13 @@ export type SearchRequest_Serialize = {
 	offset: number,
 	limit: number,
 	restrict: DeckRestriction_Serialize | null,
+	/**
+	 *  The open deck, for `is:missing` (LIB-06). The app fills in its
+	 *  missing cards with [`Searcher::set_missing`] before searching.
+	 */
+	deck_id: number | null,
+	/**  "Only cards I own" (LIB-06): the same as adding `is:owned`. */
+	owned_only: boolean,
 };
 
 export type SearchResponse = SearchResponse_Serialize | SearchResponse_Deserialize;
