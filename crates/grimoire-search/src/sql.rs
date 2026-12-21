@@ -161,6 +161,9 @@ fn is_sql(kind: IsKind) -> &'static str {
         IsKind::FullArt => "p.full_art = 1",
         IsKind::Foil => "p.finishes LIKE '%\"foil\"%'",
         IsKind::NonFoil => "p.finishes LIKE '%\"nonfoil\"%'",
+        IsKind::Owned => "owned_count(c.oracle_id, 0) > 0",
+        IsKind::Proxy => "owned_count(c.oracle_id, 2) > 0",
+        IsKind::Missing => "deck_missing(c.oracle_id)",
     }
 }
 
@@ -288,6 +291,10 @@ fn write(f: &Filter, sql: &mut Sql) -> String {
         Filter::Usd(cmp, price) => {
             let p = sql.bind(*price);
             format!("{PRICE_SQL} {} {p}", cmp.sql())
+        }
+        Filter::Own(cmp, n) => {
+            let p = sql.bind(i64::from(*n));
+            format!("owned_count(c.oracle_id, 0) {} {p}", cmp.sql())
         }
     }
 }

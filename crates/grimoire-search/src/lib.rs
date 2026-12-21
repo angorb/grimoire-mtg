@@ -13,6 +13,7 @@ pub mod engine;
 pub mod facets;
 pub mod filter;
 pub mod index;
+pub mod library;
 pub mod mana;
 pub mod sql;
 pub mod syntax;
