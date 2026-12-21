@@ -47,6 +47,7 @@ const TABS: [DeckTab, string][] = [
   ["cards", "Cards"],
   ["stats", "Stats"],
   ["synergy", "Synergy"],
+  ["missing", "Missing cards"],
   ["notes", "Description"],
 ];
 

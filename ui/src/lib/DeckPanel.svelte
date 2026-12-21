@@ -25,21 +25,24 @@
   import { groupEntries, inZone } from "./deckGroups";
   import { exporter } from "./exporter.svelte";
   import { importer } from "./importer.svelte";
-  import { shell } from "./shell.svelte";
+  import { shell, type DeckTab } from "./shell.svelte";
+  import OwnershipMark from "./OwnershipMark.svelte";
+  import MissingCards from "./MissingCards.svelte";
 
   // The deck side of the editor (DECK-03..09).
   let { view, onfindcommander }: { view: DeckView; onfindcommander: () => void } = $props();
 
-  type Tab = "cards" | "stats" | "synergy" | "notes";
+  type Tab = DeckTab;
   const TABS: [Tab, string][] = [
     ["cards", "Cards"],
     ["stats", "Stats"],
     ["synergy", "Synergy"],
+    ["missing", "Missing"],
     ["notes", "Description"],
   ];
   let tab = $state<Tab>("cards");
 
-  // Alt+1..4 and the palette switch tabs (NFR-04).
+  // Alt+1..5 and the palette switch tabs (NFR-04).
   $effect(() => {
     if (!shell.deckTab) return;
     tab = shell.deckTab;
@@ -358,6 +361,9 @@
                   >
                     <CardImage card={entryCard(e)} size="thumb" />
                     {#if e.quantity > 1}<span class="qty-badge">×{e.quantity}</span>{/if}
+                    {#if e.ownership}<span class="own-badge">
+                        <OwnershipMark own={e.ownership} compact />
+                      </span>{/if}
                   </button>
                 {/each}
               </div>
@@ -405,6 +411,9 @@
                       <span class="tags">
                         {#each e.tags as t (t)}<span class="tag">{t}</span>{/each}
                       </span>
+                      <span class="ownership">
+                        {#if e.ownership}<OwnershipMark own={e.ownership} />{/if}
+                      </span>
                       <ManaCost cost={e.mana_cost} size="0.95em" />
                       <span class="price">{priceText(e)}</span>
                     </div>
@@ -427,6 +436,8 @@
       <DeckStatsPanel stats={view.stats} pricesAsOf={view.prices_as_of} />
     {:else if tab === "synergy"}
       <DeckSynergyPanel {view} />
+    {:else if tab === "missing"}
+      <MissingCards missing={view.missing} />
     {:else}
       <div class="notes">
         {#if editingDescription}
@@ -616,7 +627,7 @@
   }
   .entry {
     display: grid;
-    grid-template-columns: auto minmax(0, 1fr) auto auto 3.5rem;
+    grid-template-columns: auto minmax(0, 1fr) auto auto auto 3.5rem;
     gap: 0.5rem;
     align-items: center;
     padding: 0.1rem 0.2rem;
@@ -703,6 +714,11 @@
     color: var(--accent-text);
     font-weight: 600;
     font-size: 0.85rem;
+  }
+  .own-badge {
+    position: absolute;
+    left: 0.3rem;
+    bottom: 0.3rem;
   }
   .stack-name {
     margin: 0.3rem 0 0;
