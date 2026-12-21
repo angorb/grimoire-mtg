@@ -266,6 +266,30 @@ impl Searcher {
         Ok(response)
     }
 
+    /// Oracle ids of every card matching a query, for filtering a list the
+    /// caller already has, such as the library (LIB-02). `Ok(None)` for an
+    /// empty query (everything matches).
+    #[allow(clippy::type_complexity)]
+    pub fn matching_cards(
+        &self,
+        db: &CardDb,
+        query: &str,
+    ) -> Result<Result<Option<HashSet<String>>, Vec<QueryProblem>>, SearchError> {
+        let filter = match self.prepare(query) {
+            Ok((_, Some(filter))) => filter,
+            Ok((_, None)) => return Ok(Ok(None)),
+            Err(problems) => return Ok(Err(problems)),
+        };
+        let sql = where_clause(Some(&filter));
+        let text = format!(
+            "SELECT DISTINCT c.oracle_id FROM printings p JOIN cards c ON c.id = p.card_id WHERE {}",
+            sql.text
+        );
+        let mut stmt = db.conn().prepare_cached(&text)?;
+        let rows = stmt.query_map(params_from_iter(sql.params.iter()), |r| r.get(0))?;
+        Ok(Ok(Some(rows.collect::<Result<HashSet<String>, _>>()?)))
+    }
+
     /// Parses and validates; `Err(problems)` for a query that cannot run.
     fn prepare(&self, query: &str) -> Result<(Option<Node>, Option<Filter>), Vec<QueryProblem>> {
         let problem = |e: &QueryError| QueryProblem::from_error(query, e);

@@ -626,3 +626,23 @@ fn own_needs_a_number() {
     assert_eq!(r.problems.len(), 1);
     assert!(r.problems[0].message.contains("own needs a number"));
 }
+
+#[test]
+fn matching_cards_for_filtering_lists() {
+    let (db, s) = open();
+    let ring = oracle_id(&db, &s, "Sol Ring");
+    let found = s
+        .matching_cards(&db, "t:artifact mv=1")
+        .unwrap()
+        .unwrap()
+        .unwrap();
+    assert!(found.contains(&ring));
+    assert!(s.matching_cards(&db, "").unwrap().unwrap().is_none());
+    assert_eq!(
+        s.matching_cards(&db, "tpye:elf")
+            .unwrap()
+            .unwrap_err()
+            .len(),
+        1
+    );
+}
