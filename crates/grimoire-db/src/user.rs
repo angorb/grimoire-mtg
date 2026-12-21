@@ -66,6 +66,28 @@ pub(crate) const MIGRATIONS: &[&str] = &[
         key     TEXT NOT NULL,
         PRIMARY KEY (deck_id, kind, key)
     ) STRICT, WITHOUT ROWID;",
+    // v4: the library of owned cards, real and proxy (M7, LIB-01). One row per
+    // distinct (card, printing, kind, finish, language, condition); NULL
+    // printing means any printing. The unique index treats NULLs as equal,
+    // which a UNIQUE constraint would not.
+    "CREATE TABLE library_items (
+        id          INTEGER PRIMARY KEY,
+        oracle_id   TEXT NOT NULL,
+        name        TEXT NOT NULL,
+        printing_id TEXT,
+        kind        TEXT NOT NULL CHECK (kind IN ('real', 'proxy')),
+        finish      TEXT NOT NULL DEFAULT 'nonfoil'
+                    CHECK (finish IN ('nonfoil', 'foil', 'etched')),
+        language    TEXT NOT NULL DEFAULT 'en',
+        condition   TEXT CHECK (condition IN ('NM', 'LP', 'MP', 'HP', 'DMG')),
+        quantity    INTEGER NOT NULL CHECK (quantity > 0),
+        note        TEXT NOT NULL DEFAULT '',
+        added_at    TEXT NOT NULL,
+        updated_at  TEXT NOT NULL
+    ) STRICT;
+    CREATE UNIQUE INDEX library_identity ON library_items (
+        oracle_id, IFNULL(printing_id, ''), kind, finish, language, IFNULL(condition, '')
+    );",
 ];
 
 const SETTINGS_KEY: &str = "settings";
