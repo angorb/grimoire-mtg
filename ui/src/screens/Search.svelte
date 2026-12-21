@@ -412,7 +412,7 @@
               onclick={() => open(card)}
               onkeydown={(e) => onResultKeydown(e, i)}
             >
-              <CardImage {card} size="normal" />
+              <CardImage {card} size="thumb" />
             </button>
           {/each}
         {:else}

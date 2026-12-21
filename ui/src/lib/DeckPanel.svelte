@@ -356,7 +356,7 @@
                     title={e.note ? `${e.name}: ${e.note}` : e.name}
                     onclick={() => (expanded = expanded === entryKey(e) ? null : entryKey(e))}
                   >
-                    <CardImage card={entryCard(e)} size="normal" />
+                    <CardImage card={entryCard(e)} size="thumb" />
                     {#if e.quantity > 1}<span class="qty-badge">×{e.quantity}</span>{/if}
                   </button>
                 {/each}

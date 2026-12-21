@@ -3,7 +3,7 @@
 // (IMG-01..03, IMG-07). Never point an <img> at Scryfall directly.
 import { convertFileSrc } from "@tauri-apps/api/core";
 
-export type ImageSize = "small" | "normal" | "large" | "png" | "art_crop";
+export type ImageSize = "small" | "normal" | "large" | "png" | "art_crop" | "thumb";
 
 /** What a card image (and its text placeholder) needs. */
 export type CardLike = {
