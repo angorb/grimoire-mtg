@@ -55,6 +55,8 @@ npm run ui:lint && npm run ui:check && npm run ui:test && npm run ui:contrast
 cargo deny check
 ```
 
+How synergies are found, and how accurate that is, is explained in [`docs/synergy.md`](docs/synergy.md).
+
 Performance budgets and how to measure them are in [`docs/performance.md`](docs/performance.md).
 
 `cargo test` regenerates `ui/src/lib/bindings.ts` from the Rust command signatures; commit it with any command change.
