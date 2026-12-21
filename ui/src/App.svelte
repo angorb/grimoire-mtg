@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount } from "svelte";
-  import { commands, type AppInfo, type Theme } from "./lib/bindings";
+  import { commands, type AppInfo } from "./lib/bindings";
   import { describeError, unwrap } from "./lib/api";
   import About from "./screens/About.svelte";
   import Home from "./screens/Home.svelte";
@@ -17,33 +17,37 @@
   import FirstRun from "./screens/FirstRun.svelte";
   import { cardData } from "./lib/cardData.svelte";
   import type { AppError } from "./lib/bindings";
+  import CommandPalette from "./lib/CommandPalette.svelte";
+  import ShortcutHelp from "./lib/ShortcutHelp.svelte";
+  import { actions, eventKeys, openDeck } from "./lib/actions.svelte";
+  import { applyTheme, settingsChanged } from "./lib/settings.svelte";
+  import { isMac, shell, type Screen } from "./lib/shell.svelte";
 
-  type Screen = "search" | "decks" | "home" | "settings" | "about";
-
-  let screen = $state<Screen>("search");
   let info = $state<AppInfo | null>(null);
-  /** The deck open in the editor, when the Decks screen shows one. */
-  let deckId = $state<number | null>(null);
   let error = $state<AppError | null>(null);
-
-  function applyTheme(theme: Theme) {
-    if (theme === "system") delete document.documentElement.dataset.theme;
-    else document.documentElement.dataset.theme = theme;
-  }
 
   // After an import, show the deck it went into.
   importer.onsaved = (id) => {
-    screen = "decks";
-    if (deckId === id) void deck.open(id);
-    else deckId = id;
+    if (shell.deckId === id && shell.screen === "decks") void deck.open(id);
+    else shell.openDeck(id);
     void library.refresh();
   };
 
-  /** The deck open in the editor, for "add to this deck". */
-  function openDeck() {
-    return screen === "decks" && deckId != null && deck.view
-      ? { id: deck.view.id, name: deck.view.name }
-      : null;
+  function typing(t: EventTarget | null): boolean {
+    const el = t as HTMLElement | null;
+    return !!el && (!!el.closest("input, textarea, select") || el.isContentEditable);
+  }
+
+  /** App-wide shortcuts (NFR-04). Dialogs keep the keyboard to themselves. */
+  function onKeydown(e: KeyboardEvent) {
+    if (e.defaultPrevented || e.isComposing) return;
+    const keys = eventKeys(e, isMac);
+    const modal = document.querySelector("dialog[open]");
+    if (modal && !(keys === "Mod+K" && shell.paletteOpen)) return;
+    const action = actions().find((a) => a.keys === keys);
+    if (!action || (typing(e.target) && !action.inFields)) return;
+    e.preventDefault();
+    void action.run();
   }
 
   /** Pasting a list outside a text field offers to import it (IO-09). */
@@ -74,17 +78,16 @@
   ];
 </script>
 
-<svelte:window onpaste={onPaste} />
+<svelte:window onpaste={onPaste} onkeydown={onKeydown} />
 
 <div class="shell">
   <nav aria-label="Main">
     {#each nav as item (item.id)}
       <button
-        aria-current={screen === item.id ? "page" : undefined}
+        aria-current={shell.screen === item.id ? "page" : undefined}
         onclick={() => {
-          // Clicking "Decks" again goes back to the library.
-          if (item.id === "decks" && screen === "decks") deckId = null;
-          screen = item.id;
+          if (item.id === "decks" && shell.screen === "decks") deck.close();
+          shell.go(item.id);
         }}
       >
         {item.label}
@@ -99,32 +102,32 @@
       <ErrorBanner {error} />
     {/if}
     {#if info}
-      {#if (screen === "home" || screen === "search" || (screen === "decks" && deckId != null)) && cardData.status && !cardData.installed}
+      {#if (shell.screen === "home" || shell.screen === "search" || (shell.screen === "decks" && shell.deckId != null)) && cardData.status && !cardData.installed}
         <FirstRun />
-      {:else if screen === "search"}
+      {:else if shell.screen === "search"}
         {#if cardData.status}
           <Search />
         {/if}
-      {:else if screen === "decks"}
-        {#if deckId != null}
-          {#key deckId}
+      {:else if shell.screen === "decks"}
+        {#if shell.deckId != null}
+          {#key shell.deckId}
             <DeckEditor
-              id={deckId}
+              id={shell.deckId}
               onback={() => {
-                deckId = null;
+                shell.deckId = null;
                 deck.close();
               }}
             />
           {/key}
         {:else}
-          <Decks onopen={(id) => (deckId = id)} />
+          <Decks onopen={(id) => shell.openDeck(id)} />
         {/if}
-      {:else if screen === "home"}
+      {:else if shell.screen === "home"}
         {#if cardData.status}
           <Home />
         {/if}
-      {:else if screen === "settings"}
-        <Settings {info} onchange={(s) => applyTheme(s.theme)} />
+      {:else if shell.screen === "settings"}
+        <Settings {info} onchange={(s) => void settingsChanged(s)} />
       {:else}
         <About {info} />
       {/if}
@@ -132,6 +135,9 @@
   </main>
 </div>
 <AskDialog />
+<CommandPalette />
+<ShortcutHelp />
+<div class="sr-only" aria-live="polite" aria-atomic="true">{shell.announcement}</div>
 <ImportDialog />
 <ExportDialog />
 {#if importer.offer}

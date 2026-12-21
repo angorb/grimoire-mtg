@@ -10,6 +10,7 @@ import {
 } from "./bindings";
 import { describeError, unwrap } from "./api";
 import type { AppError } from "./bindings";
+import { shell } from "./shell.svelte";
 
 /** What the user decided for a line, by line index. */
 type Pick = { kind: "skip" } | { kind: "card"; card: CandidateView };
@@ -150,6 +151,11 @@ class Importer {
     this.busy = true;
     try {
       const id = await unwrap(commands.finishImport(p.token, choices, target));
+      shell.announce(
+        target.kind === "into"
+          ? `Imported into ${this.intoDeck?.name ?? "the deck"}`
+          : `Created ${target.name}`,
+      );
       this.close();
       this.onsaved?.(id);
     } catch (e) {

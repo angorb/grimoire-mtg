@@ -20,6 +20,7 @@
   import { setIconUrl } from "../lib/images";
   import { formatCount } from "../lib/format";
   import { SAMPLE_QUERIES, SORT_LABELS, search } from "../lib/search.svelte";
+  import { shell } from "../lib/shell.svelte";
 
   /** Set when search is part of the deck editor (DECK-04). */
   export type DeckMode = {
@@ -46,6 +47,32 @@
     if (!search.started) void search.run();
     input?.focus();
   });
+
+  // Mod+F, "/" and the palette ask for the search box (NFR-04).
+  $effect(() => {
+    if (!shell.focusSearch || !input) return;
+    shell.focusSearch = false;
+    input.focus();
+    input.select();
+  });
+
+  /** Esc closes the card details from anywhere outside a field or dialog. */
+  function onWindowKeydown(e: KeyboardEvent) {
+    if (e.key !== "Escape" || !selected || e.defaultPrevented) return;
+    const t = e.target as HTMLElement | null;
+    if (t?.closest("input, textarea, select, dialog")) return;
+    closeDetails();
+  }
+
+  /** The result that opened the details, to return focus to (NFR-05). */
+  let opener: HTMLElement | null = null;
+
+  function closeDetails() {
+    selected = null;
+    if (opener?.isConnected) opener.focus();
+    else input?.focus();
+    opener = null;
+  }
 
   // Infinite scroll: load the next page when the end of the list is near.
   $effect(() => {
@@ -95,6 +122,7 @@
   }
 
   function open(card: ResultItem) {
+    opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     selected = card;
     face = 0;
   }
@@ -123,16 +151,28 @@
       End: items.length - 1 - i,
     };
     if (e.key === "Escape") {
-      selected = null;
-      input?.focus();
+      if (selected) closeDetails();
+      else input?.focus();
       return;
     }
-    if (deckMode && e.key === "Enter") {
-      // Enter adds one copy; Shift+Enter adds to the sideboard (DECK-04).
-      e.preventDefault();
+    if (deckMode && !e.metaKey && !e.ctrlKey && !e.altKey) {
+      // Enter or A adds one copy; with Shift, to the sideboard; C makes it a
+      // commander (DECK-04, NFR-04).
       const card = search.items[i];
-      if (card) deckMode.onadd(card, e.shiftKey ? "side" : "main", 1);
-      return;
+      const k = e.key.toLowerCase();
+      const zone: Zone | null =
+        k === "enter" || k === "a"
+          ? e.shiftKey
+            ? "side"
+            : "main"
+          : k === "c" && deckMode.hasCommander
+            ? "commander"
+            : null;
+      if (zone && card) {
+        e.preventDefault();
+        deckMode.onadd(card, zone, 1);
+        return;
+      }
     }
     const step = moves[e.key];
     if (step === undefined || step === 0) return;
@@ -223,6 +263,8 @@
 
   const sortKeys = Object.keys(SORT_LABELS) as SortKey[];
 </script>
+
+<svelte:window onkeydown={onWindowKeydown} />
 
 <div class="search">
   <div class="query">
@@ -408,9 +450,7 @@
 
     {#if selected}
       <aside class="detail" aria-label="Card details">
-        <button class="close" aria-label="Close details" onclick={() => (selected = null)}>
-          ×
-        </button>
+        <button class="close" aria-label="Close details" onclick={closeDetails}> × </button>
         <CardImage card={selected} size="large" {face} />
         {#if deckMode}
           <div class="add-buttons" role="group" aria-label="Add to deck">
@@ -504,7 +544,7 @@
   .box input {
     position: relative;
     width: 100%;
-    border-color: var(--border);
+    border-color: var(--control-border);
     border-radius: 8px;
     background: transparent;
     color: var(--text);

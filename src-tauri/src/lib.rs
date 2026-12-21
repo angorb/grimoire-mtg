@@ -102,7 +102,13 @@ pub fn export_bindings() -> anyhow::Result<()> {
 
 /// Starts the app.
 pub fn run() -> anyhow::Result<()> {
-    let paths = AppPaths::from_os()?;
+    let started = std::time::Instant::now();
+    // `GRIMOIRE_DATA_DIR` keeps everything (data, cache, logs) under one folder,
+    // for measurements and trying a clean first run without touching your data.
+    let paths = match std::env::var_os("GRIMOIRE_DATA_DIR") {
+        Some(root) if !root.is_empty() => AppPaths::under(std::path::Path::new(&root)),
+        _ => AppPaths::from_os()?,
+    };
     paths.ensure()?;
     let _log_guard = logging::init(&paths.log_dir)?;
     tracing::info!(
@@ -148,6 +154,7 @@ pub fn run() -> anyhow::Result<()> {
             client,
             images,
             smoke_test,
+            started,
         })
         .manage(data::DataJob::default())
         .manage(decks::OpenDecks::default())

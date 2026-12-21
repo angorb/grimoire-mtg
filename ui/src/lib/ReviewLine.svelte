@@ -128,7 +128,7 @@
     font: inherit;
     font-size: 0.85rem;
     padding: 0.2rem 0.45rem;
-    border: 1px solid var(--border);
+    border: 1px solid var(--control-border);
     border-radius: 6px;
     background: var(--bg);
     color: var(--text);

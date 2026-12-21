@@ -1,19 +1,25 @@
 <script lang="ts">
-  import { manaParts, symbolUrl } from "./images";
+  import { costWords, manaParts, symbolUrl } from "./images";
 
-  // Renders a mana cost (or any text with {symbols}) with Scryfall's symbol
-  // images; the symbol text stays as alt text for screen readers and copying.
+  // Renders a mana cost with Scryfall's symbol images. Screen readers hear it
+  // in words ("2 generic, black, green"); the symbol text shows on hover.
   let { cost, size = "1em" }: { cost: string | null; size?: string } = $props();
   const parts = $derived(manaParts(cost ?? ""));
+  const words = $derived(costWords(cost ?? ""));
   let broken = $state<Record<string, boolean>>({});
 </script>
 
-<span class="cost" style:--size={size}>
+<span
+  class="cost"
+  style:--size={size}
+  role={words ? "img" : undefined}
+  aria-label={words || undefined}
+>
   {#each parts as part, i (i)}
     {#if part.symbol && !broken[part.symbol]}
       <img
         src={symbolUrl(part.symbol)}
-        alt={part.symbol}
+        alt=""
         title={part.symbol}
         onerror={() => (broken[part.symbol!] = true)}
       />

@@ -19,6 +19,17 @@
   };
 
   const peak = $derived(Math.max(1, ...stats.curve.map((b) => b.creatures + b.others)));
+  /** The curve read out in words, since the bars are only a picture (NFR-05). */
+  const curveLabel = $derived(
+    "Mana curve of nonland cards: " +
+      stats.curve
+        .map(
+          (b) =>
+            `${b.mana_value}${b.mana_value === 7 ? " or more" : ""} mana: ${b.creatures + b.others}` +
+            (b.creatures + b.others ? ` (${b.creatures} creatures, ${b.others} other)` : ""),
+        )
+        .join("; "),
+  );
   const usedColors = $derived(
     stats.colors.filter((c) => c.pips > 0 || c.land_sources > 0 || c.other_sources > 0),
   );
@@ -41,11 +52,13 @@
   </div>
 
   <h3>Mana curve</h3>
-  <div class="curve" role="img" aria-label="Mana curve of nonland cards">
+  <div class="curve" role="img" aria-label={curveLabel}>
     {#each stats.curve as b (b.mana_value)}
       <div
         class="col"
-        title="{b.creatures + b.others} at {b.mana_value}{b.mana_value === 7 ? '+' : ''} mana"
+        title="{b.creatures} creatures and {b.others} other at {b.mana_value}{b.mana_value === 7
+          ? '+'
+          : ''} mana"
       >
         <span class="count">{b.creatures + b.others || ""}</span>
         <div class="bar" style:height="{((b.creatures + b.others) / peak) * 100}%">
@@ -149,8 +162,13 @@
   .creatures {
     background: var(--accent);
   }
+  /* Other spells are striped as well as lighter, so the split doesn't rely on color. */
   .others {
-    background: color-mix(in srgb, var(--accent) 45%, var(--surface));
+    background: repeating-linear-gradient(
+      135deg,
+      color-mix(in srgb, var(--accent) 55%, var(--surface)) 0 3px,
+      color-mix(in srgb, var(--accent) 25%, var(--surface)) 3px 6px
+    );
   }
   .mv {
     color: var(--muted);

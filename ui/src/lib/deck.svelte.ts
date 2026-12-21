@@ -16,6 +16,7 @@ import {
 } from "./bindings";
 import { describeError, unwrap } from "./api";
 import type { CardLike } from "./images";
+import { shell } from "./shell.svelte";
 
 export type Grouping = "type" | "category" | "mana_value" | "color";
 export type Layout = "list" | "stacks";
@@ -164,6 +165,7 @@ class OpenDeck {
   dismissHint(hintId: string) {
     const id = this.id;
     if (id == null) return Promise.resolve();
+    shell.announce("Hint dismissed");
     return this.#run(() => unwrap(commands.dismissHint(id, hintId)));
   }
 
@@ -180,6 +182,7 @@ class OpenDeck {
     zone: Zone,
     count = 1,
   ) {
+    shell.announce(`Added ${card.name} to ${ZONE_LABELS[zone].toLowerCase()}`);
     return this.edit({
       kind: "add",
       zone,

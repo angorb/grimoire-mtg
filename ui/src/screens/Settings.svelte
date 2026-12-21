@@ -13,7 +13,7 @@
   import { cardData } from "../lib/cardData.svelte";
   import { formatBytes, formatCount, formatDate, formatDateTime } from "../lib/format";
   import { deck } from "../lib/deck.svelte";
-  import { guidance } from "../lib/guidance.svelte";
+  import { shell } from "../lib/shell.svelte";
 
   let { info, onchange }: { info: AppInfo; onchange?: (s: Settings) => void } = $props();
   let settings = $state<Settings | null>(null);
@@ -21,6 +21,12 @@
   let imageUsage = $state<ImageCacheUsage | null>(null);
 
   const CACHE_CAPS_MB = [512, 1024, 2048, 4096, 8192];
+
+  // Reload when the command palette changes a setting.
+  $effect(() => {
+    if (shell.settingsVersion === 0) return;
+    void unwrap(commands.getSettings()).then((s) => (settings = s));
+  });
 
   onMount(async () => {
     try {
@@ -36,10 +42,6 @@
     try {
       settings = await unwrap(commands.saveSettings($state.snapshot(settings)));
       onchange?.(settings);
-      if (guidance.level !== settings.guidance_level) {
-        guidance.level = settings.guidance_level;
-        await deck.refresh();
-      }
     } catch (e) {
       error = describeError(e);
     }

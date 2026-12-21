@@ -10,7 +10,8 @@
     "dev": "tauri dev",
     "build": "tauri build",
     "ui:check": "npm --workspace ui run check",
-    "ui:lint": "npm --workspace ui run lint"
+    "ui:lint": "npm --workspace ui run lint",
+    "ui:contrast": "npm --workspace ui run contrast"
   },
   "devDependencies": {
     "@tauri-apps/cli": "^2.13.1"

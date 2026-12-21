@@ -30,7 +30,6 @@
         <dd>{formatDate(installed.provenance?.updated_at)}</dd>
       </div>
     </dl>
-    <p class="muted">Search and deck building arrive in the next milestones.</p>
   {/if}
 
   {#if job.kind === "running"}
@@ -72,10 +71,6 @@
     font-size: 1.4rem;
     font-weight: 600;
     font-variant-numeric: tabular-nums;
-  }
-  .muted {
-    color: var(--muted);
-    margin: 0;
   }
   .update {
     display: flex;

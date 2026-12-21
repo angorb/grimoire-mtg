@@ -27,8 +27,16 @@
   },
   "bundle": {
     "active": true,
-    "targets": ["deb", "appimage", "rpm", "dmg", "app", "msi", "nsis"],
-    "category": "Utility",
+    "targets": [
+      "deb",
+      "appimage",
+      "rpm",
+      "dmg",
+      "app",
+      "msi",
+      "nsis"
+    ],
+    "category": "CardGame",
     "shortDescription": "Offline Magic: The Gathering deck builder",
     "license": "MIT OR Apache-2.0",
     "copyright": "Grimoire contributors",
@@ -38,6 +46,18 @@
       "icons/128x128@2x.png",
       "icons/icon.icns",
       "icons/icon.ico"
-    ]
+    ],
+    "publisher": "Grimoire contributors",
+    "homepage": "https://github.com/angorb/grimoire-mtg",
+    "longDescription": "Grimoire is a free, offline-first deck builder for Magic: The Gathering, built on Scryfall card data. It is unofficial Fan Content permitted under the Fan Content Policy, not approved or endorsed by Wizards of the Coast or Scryfall.",
+    "macOS": {
+      "minimumSystemVersion": "11.0",
+      "signingIdentity": "-"
+    },
+    "linux": {
+      "deb": {
+        "section": "games"
+      }
+    }
   }
 }

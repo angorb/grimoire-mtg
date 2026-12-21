@@ -208,7 +208,7 @@
     font: inherit;
     padding: 0.2rem 0.4rem;
     margin-bottom: 0.3rem;
-    border: 1px solid var(--border);
+    border: 1px solid var(--control-border);
     border-radius: 4px;
     background: var(--surface);
     color: inherit;

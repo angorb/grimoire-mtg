@@ -29,4 +29,6 @@ pub struct AppState {
     pub images: ImageCache,
     /// Set when the app runs as a CI launch smoke test (`GRIMOIRE_SMOKE_TEST=1`).
     pub smoke_test: bool,
+    /// When `run` started, for the cold-start measurement (NFR-01).
+    pub started: std::time::Instant,
 }

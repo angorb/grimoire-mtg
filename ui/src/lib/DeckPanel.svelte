@@ -25,12 +25,39 @@
   import { groupEntries, inZone } from "./deckGroups";
   import { exporter } from "./exporter.svelte";
   import { importer } from "./importer.svelte";
+  import { shell } from "./shell.svelte";
 
   // The deck side of the editor (DECK-03..09).
   let { view, onfindcommander }: { view: DeckView; onfindcommander: () => void } = $props();
 
   type Tab = "cards" | "stats" | "synergy" | "notes";
+  const TABS: [Tab, string][] = [
+    ["cards", "Cards"],
+    ["stats", "Stats"],
+    ["synergy", "Synergy"],
+    ["notes", "Description"],
+  ];
   let tab = $state<Tab>("cards");
+
+  // Alt+1..4 and the palette switch tabs (NFR-04).
+  $effect(() => {
+    if (!shell.deckTab) return;
+    tab = shell.deckTab;
+    shell.deckTab = null;
+    document.getElementById(`deck-tab-${tab}`)?.focus();
+  });
+
+  /** Arrow keys move between tabs (WAI-ARIA tabs pattern). */
+  function onTabKeydown(e: KeyboardEvent) {
+    const i = TABS.findIndex(([id]) => id === tab);
+    const step = { ArrowRight: 1, ArrowLeft: -1, Home: -i, End: TABS.length - 1 - i }[e.key];
+    if (step === undefined) return;
+    e.preventDefault();
+    const next = TABS[(i + step + TABS.length) % TABS.length];
+    if (!next) return;
+    tab = next[0];
+    document.getElementById(`deck-tab-${tab}`)?.focus();
+  }
   let expanded = $state<string | null>(null);
   let showProblems = $state(false);
   let quickLine = $state("");
@@ -210,212 +237,223 @@
     <ErrorBanner error={deck.error} />
   {/if}
 
-  <div class="tabs" role="tablist">
-    {#each [["cards", "Cards"], ["stats", "Stats"], ["synergy", "Synergy"], ["notes", "Description"]] as [id, label] (id)}
-      <button role="tab" aria-selected={tab === id} onclick={() => (tab = id as Tab)}>
+  <div class="tabs" role="tablist" aria-label="Deck views" tabindex="-1" onkeydown={onTabKeydown}>
+    {#each TABS as [id, label] (id)}
+      <button
+        id="deck-tab-{id}"
+        role="tab"
+        aria-selected={tab === id}
+        aria-controls="deck-tabpanel"
+        tabindex={tab === id ? 0 : -1}
+        onclick={() => (tab = id)}
+      >
         {label}
       </button>
     {/each}
   </div>
 
-  {#if tab === "cards"}
-    <form class="quick" onsubmit={quickAdd}>
-      <input
-        bind:this={quickInput}
-        bind:value={quickLine}
-        onpaste={onPaste}
-        aria-label="Quick add"
-        placeholder="Add a card: 3 Lightning Bolt (or paste a list)"
-        spellcheck="false"
-        autocomplete="off"
-      />
-      <select bind:value={quickZone} aria-label="Add to">
-        {#each zones as z (z)}
-          <option value={z}>{ZONE_LABELS[z]}</option>
-        {/each}
-      </select>
-      <button type="submit">Add</button>
-    </form>
-    {#if deck.addError}
-      <p class="add-error" role="alert">{deck.addError}</p>
-    {/if}
-
-    <div class="view-tools">
-      <label>
-        Group by
-        <select
-          value={deck.prefs.group}
-          onchange={(e) => deck.savePrefs({ group: e.currentTarget.value as Grouping })}
-        >
-          {#each Object.entries(GROUP_LABELS) as [k, label] (k)}
-            <option value={k}>{label}</option>
+  <div id="deck-tabpanel" role="tabpanel" aria-labelledby="deck-tab-{tab}" class="tabpanel">
+    {#if tab === "cards"}
+      <form class="quick" onsubmit={quickAdd}>
+        <input
+          bind:this={quickInput}
+          bind:value={quickLine}
+          onpaste={onPaste}
+          aria-label="Quick add"
+          placeholder="Add a card: 3 Lightning Bolt (or paste a list)"
+          spellcheck="false"
+          autocomplete="off"
+        />
+        <select bind:value={quickZone} aria-label="Add to">
+          {#each zones as z (z)}
+            <option value={z}>{ZONE_LABELS[z]}</option>
           {/each}
         </select>
-      </label>
-      <label>
-        Sort
-        <select
-          value={deck.prefs.sort}
-          onchange={(e) => deck.savePrefs({ sort: e.currentTarget.value as EntrySort })}
-        >
-          <option value="mana_value">Mana value</option>
-          <option value="name">Name</option>
-        </select>
-      </label>
-      <div class="segmented" role="group" aria-label="Layout">
-        <button
-          aria-pressed={deck.prefs.layout === "list"}
-          onclick={() => deck.savePrefs({ layout: "list" })}
-        >
-          List
-        </button>
-        <button
-          aria-pressed={deck.prefs.layout === "stacks"}
-          onclick={() => deck.savePrefs({ layout: "stacks" })}
-        >
-          Stacks
-        </button>
-      </div>
-    </div>
+        <button type="submit">Add</button>
+      </form>
+      {#if deck.addError}
+        <p class="add-error" role="alert">{deck.addError}</p>
+      {/if}
 
-    {#if view.entries.length === 0}
-      <div class="empty">
-        <p><strong>Pick a format and a commander or theme, or paste a list.</strong></p>
-        <p class="muted">
-          Search on the left and press Enter to add a card, drag cards here, or type lines like
-          <code>3 Lightning Bolt</code> above. Paste a whole list into that box to add every line.
-        </p>
-        {#if hasCommander}
-          <button onclick={onfindcommander}>Find a commander</button>
+      <div class="view-tools">
+        <label>
+          Group by
+          <select
+            value={deck.prefs.group}
+            onchange={(e) => deck.savePrefs({ group: e.currentTarget.value as Grouping })}
+          >
+            {#each Object.entries(GROUP_LABELS) as [k, label] (k)}
+              <option value={k}>{label}</option>
+            {/each}
+          </select>
+        </label>
+        <label>
+          Sort
+          <select
+            value={deck.prefs.sort}
+            onchange={(e) => deck.savePrefs({ sort: e.currentTarget.value as EntrySort })}
+          >
+            <option value="mana_value">Mana value</option>
+            <option value="name">Name</option>
+          </select>
+        </label>
+        <div class="segmented" role="group" aria-label="Layout">
+          <button
+            aria-pressed={deck.prefs.layout === "list"}
+            onclick={() => deck.savePrefs({ layout: "list" })}
+          >
+            List
+          </button>
+          <button
+            aria-pressed={deck.prefs.layout === "stacks"}
+            onclick={() => deck.savePrefs({ layout: "stacks" })}
+          >
+            Stacks
+          </button>
+        </div>
+      </div>
+
+      {#if view.entries.length === 0}
+        <div class="empty">
+          <p><strong>Pick a format and a commander or theme, or paste a list.</strong></p>
+          <p class="muted">
+            Search on the left and press Enter to add a card, drag cards here, or type lines like
+            <code>3 Lightning Bolt</code> above. Paste a whole list into that box to add every line.
+          </p>
+          {#if hasCommander}
+            <button onclick={onfindcommander}>Find a commander</button>
+          {/if}
+        </div>
+      {/if}
+
+      {#each shownZones as z (z)}
+        <div
+          class={["zone", { drop: dropZone === z }]}
+          role="group"
+          aria-label={ZONE_LABELS[z]}
+          ondragover={(e) => {
+            e.stopPropagation();
+            onDragOver(e, z);
+          }}
+          ondrop={(e) => onDrop(e, z)}
+        >
+          <h3>{ZONE_LABELS[z]} <span class="count">{zoneCount(z)}</span></h3>
+          {#if z === "commander" && inZone(view.entries, z).length === 0}
+            <p class="muted small">
+              No commander yet. Drop one here, use “As commander” on a search result, or
+              <button class="link-button" onclick={onfindcommander}>find one</button>.
+            </p>
+          {/if}
+          {#each z === "main" ? groupEntries(inZone(view.entries, z), deck.prefs.group, deck.prefs.sort) : [{ key: z, label: "", entries: inZone(view.entries, z), count: zoneCount(z) }] as g (g.key)}
+            {#if g.label}
+              <h4>{g.label} <span class="count">{g.count}</span></h4>
+            {/if}
+            {#if deck.prefs.layout === "stacks"}
+              <div class="stack">
+                {#each g.entries as e (entryKey(e))}
+                  <button
+                    class={["stacked", { flagged: e.flagged }]}
+                    title={e.note ? `${e.name}: ${e.note}` : e.name}
+                    onclick={() => (expanded = expanded === entryKey(e) ? null : entryKey(e))}
+                  >
+                    <CardImage card={entryCard(e)} size="normal" />
+                    {#if e.quantity > 1}<span class="qty-badge">×{e.quantity}</span>{/if}
+                  </button>
+                {/each}
+              </div>
+              {#each g.entries.filter((e) => expanded === entryKey(e)) as e (entryKey(e))}
+                <p class="stack-name"><strong>{e.name}</strong></p>
+                <EntryEditor
+                  entry={e}
+                  {zones}
+                  suggestions={[...new Set([...e.suggested_tags, ...view.tag_suggestions])]}
+                />
+              {/each}
+            {:else}
+              <ul class="entries">
+                {#each g.entries as e (entryKey(e))}
+                  <li>
+                    <div class={["entry", { flagged: e.flagged, unknown: !e.known }]}>
+                      <span class="qty">
+                        <button
+                          aria-label="One fewer {e.name}"
+                          onclick={() => setQuantity(e, e.quantity - 1)}
+                        >
+                          −
+                        </button>
+                        <span aria-label="{e.quantity} copies">{e.quantity}</span>
+                        <button
+                          aria-label="One more {e.name}"
+                          onclick={() => setQuantity(e, e.quantity + 1)}
+                        >
+                          +
+                        </button>
+                      </span>
+                      <button
+                        class="ename"
+                        aria-expanded={expanded === entryKey(e)}
+                        onclick={() => (expanded = expanded === entryKey(e) ? null : entryKey(e))}
+                        onmouseenter={() => (preview = e)}
+                        onmouseleave={() => (preview = null)}
+                        onfocus={() => (preview = e)}
+                        onblur={() => (preview = null)}
+                      >
+                        {#if e.flagged}<span class="warn" aria-label="Has a problem">⚠</span>{/if}
+                        {e.name}
+                        {#if e.note}<span class="note-mark" aria-label="Has a note">✎</span>{/if}
+                      </button>
+                      <span class="tags">
+                        {#each e.tags as t (t)}<span class="tag">{t}</span>{/each}
+                      </span>
+                      <ManaCost cost={e.mana_cost} size="0.95em" />
+                      <span class="price">{priceText(e)}</span>
+                    </div>
+                    {#if expanded === entryKey(e)}
+                      <EntryEditor
+                        entry={e}
+                        {zones}
+                        suggestions={[...new Set([...e.suggested_tags, ...view.tag_suggestions])]}
+                      />
+                    {/if}
+                  </li>
+                {/each}
+              </ul>
+            {/if}
+          {/each}
+        </div>
+      {/each}
+    {:else if tab === "stats"}
+      <DeckHints hints={view.hints} />
+      <DeckStatsPanel stats={view.stats} pricesAsOf={view.prices_as_of} />
+    {:else if tab === "synergy"}
+      <DeckSynergyPanel {view} />
+    {:else}
+      <div class="notes">
+        {#if editingDescription}
+          <textarea
+            bind:value={description}
+            rows="14"
+            aria-label="Deck description (Markdown)"
+            onblur={saveDescription}></textarea>
+          <button onclick={saveDescription}>Done</button>
+        {:else}
+          <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
+          <div class="markdown" onclick={blockLinks}>
+            {#if view.description.trim()}
+              <!-- Rendered by the backend with raw HTML escaped and unsafe links dropped (DECK-06). -->
+              <!-- eslint-disable-next-line svelte/no-at-html-tags -->
+              {@html view.description_html}
+            {:else}
+              <p class="muted">
+                No description yet. Plans, combos, upgrade ideas — Markdown works.
+              </p>
+            {/if}
+          </div>
+          <button onclick={() => (editingDescription = true)}>Edit description</button>
         {/if}
       </div>
     {/if}
-
-    {#each shownZones as z (z)}
-      <div
-        class={["zone", { drop: dropZone === z }]}
-        role="group"
-        aria-label={ZONE_LABELS[z]}
-        ondragover={(e) => {
-          e.stopPropagation();
-          onDragOver(e, z);
-        }}
-        ondrop={(e) => onDrop(e, z)}
-      >
-        <h3>{ZONE_LABELS[z]} <span class="count">{zoneCount(z)}</span></h3>
-        {#if z === "commander" && inZone(view.entries, z).length === 0}
-          <p class="muted small">
-            No commander yet. Drop one here, use “As commander” on a search result, or
-            <button class="link-button" onclick={onfindcommander}>find one</button>.
-          </p>
-        {/if}
-        {#each z === "main" ? groupEntries(inZone(view.entries, z), deck.prefs.group, deck.prefs.sort) : [{ key: z, label: "", entries: inZone(view.entries, z), count: zoneCount(z) }] as g (g.key)}
-          {#if g.label}
-            <h4>{g.label} <span class="count">{g.count}</span></h4>
-          {/if}
-          {#if deck.prefs.layout === "stacks"}
-            <div class="stack">
-              {#each g.entries as e (entryKey(e))}
-                <button
-                  class={["stacked", { flagged: e.flagged }]}
-                  title={e.note ? `${e.name}: ${e.note}` : e.name}
-                  onclick={() => (expanded = expanded === entryKey(e) ? null : entryKey(e))}
-                >
-                  <CardImage card={entryCard(e)} size="normal" />
-                  {#if e.quantity > 1}<span class="qty-badge">×{e.quantity}</span>{/if}
-                </button>
-              {/each}
-            </div>
-            {#each g.entries.filter((e) => expanded === entryKey(e)) as e (entryKey(e))}
-              <p class="stack-name"><strong>{e.name}</strong></p>
-              <EntryEditor
-                entry={e}
-                {zones}
-                suggestions={[...new Set([...e.suggested_tags, ...view.tag_suggestions])]}
-              />
-            {/each}
-          {:else}
-            <ul class="entries">
-              {#each g.entries as e (entryKey(e))}
-                <li>
-                  <div class={["entry", { flagged: e.flagged, unknown: !e.known }]}>
-                    <span class="qty">
-                      <button
-                        aria-label="One fewer {e.name}"
-                        onclick={() => setQuantity(e, e.quantity - 1)}
-                      >
-                        −
-                      </button>
-                      <span aria-label="{e.quantity} copies">{e.quantity}</span>
-                      <button
-                        aria-label="One more {e.name}"
-                        onclick={() => setQuantity(e, e.quantity + 1)}
-                      >
-                        +
-                      </button>
-                    </span>
-                    <button
-                      class="ename"
-                      aria-expanded={expanded === entryKey(e)}
-                      onclick={() => (expanded = expanded === entryKey(e) ? null : entryKey(e))}
-                      onmouseenter={() => (preview = e)}
-                      onmouseleave={() => (preview = null)}
-                      onfocus={() => (preview = e)}
-                      onblur={() => (preview = null)}
-                    >
-                      {#if e.flagged}<span class="warn" aria-label="Has a problem">⚠</span>{/if}
-                      {e.name}
-                      {#if e.note}<span class="note-mark" aria-label="Has a note">✎</span>{/if}
-                    </button>
-                    <span class="tags">
-                      {#each e.tags as t (t)}<span class="tag">{t}</span>{/each}
-                    </span>
-                    <ManaCost cost={e.mana_cost} size="0.95em" />
-                    <span class="price">{priceText(e)}</span>
-                  </div>
-                  {#if expanded === entryKey(e)}
-                    <EntryEditor
-                      entry={e}
-                      {zones}
-                      suggestions={[...new Set([...e.suggested_tags, ...view.tag_suggestions])]}
-                    />
-                  {/if}
-                </li>
-              {/each}
-            </ul>
-          {/if}
-        {/each}
-      </div>
-    {/each}
-  {:else if tab === "stats"}
-    <DeckHints hints={view.hints} />
-    <DeckStatsPanel stats={view.stats} pricesAsOf={view.prices_as_of} />
-  {:else if tab === "synergy"}
-    <DeckSynergyPanel {view} />
-  {:else}
-    <div class="notes">
-      {#if editingDescription}
-        <textarea
-          bind:value={description}
-          rows="14"
-          aria-label="Deck description (Markdown)"
-          onblur={saveDescription}></textarea>
-        <button onclick={saveDescription}>Done</button>
-      {:else}
-        <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
-        <div class="markdown" onclick={blockLinks}>
-          {#if view.description.trim()}
-            <!-- Rendered by the backend with raw HTML escaped and unsafe links dropped (DECK-06). -->
-            <!-- eslint-disable-next-line svelte/no-at-html-tags -->
-            {@html view.description_html}
-          {:else}
-            <p class="muted">No description yet. Plans, combos, upgrade ideas — Markdown works.</p>
-          {/if}
-        </div>
-        <button onclick={() => (editingDescription = true)}>Edit description</button>
-      {/if}
-    </div>
-  {/if}
+  </div>
 
   {#if preview && tab === "cards" && deck.prefs.layout === "list"}
     <div class="preview" aria-hidden="true">
@@ -430,6 +468,12 @@
 </section>
 
 <style>
+  .tabpanel {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.6rem;
+    align-content: start;
+  }
   .deck {
     position: relative;
     display: grid;
@@ -463,7 +507,7 @@
     flex-wrap: wrap;
   }
   .legality {
-    color: #2f7d32;
+    color: var(--ok);
     border-color: currentColor;
   }
   .legality.bad {
@@ -505,7 +549,7 @@
     flex: 1;
     font: inherit;
     padding: 0.3rem 0.55rem;
-    border: 1px solid var(--border);
+    border: 1px solid var(--control-border);
     border-radius: 6px;
     background: var(--surface);
     color: var(--text);
@@ -678,7 +722,7 @@
     width: 100%;
     font: inherit;
     padding: 0.5rem;
-    border: 1px solid var(--border);
+    border: 1px solid var(--control-border);
     border-radius: 6px;
     background: var(--surface);
     color: var(--text);

@@ -1,3 +1,26 @@
+<script module lang="ts">
+  // One observer for every card image: images more than about a screen
+  // away are dropped, so a long scroll doesn't keep every decoded picture in
+  // memory (NFR-03). They come back from the disk cache when scrolled near.
+  const watchers = new WeakMap<Element, (near: boolean) => void>();
+  let observer: IntersectionObserver | null = null;
+
+  function watch(el: Element, onchange: (near: boolean) => void): () => void {
+    observer ??= new IntersectionObserver(
+      (entries) => {
+        for (const e of entries) watchers.get(e.target)?.(e.isIntersecting);
+      },
+      { rootMargin: "600px 0px" },
+    );
+    watchers.set(el, onchange);
+    observer.observe(el);
+    return () => {
+      watchers.delete(el);
+      observer?.unobserve(el);
+    };
+  }
+</script>
+
 <script lang="ts">
   import { cardImageUrl, type CardLike, type ImageSize } from "./images";
   import ManaCost from "./ManaCost.svelte";
@@ -13,6 +36,16 @@
 
   let loaded = $state(false);
   let failed = $state(false);
+  let near = $state(false);
+  let box = $state<HTMLElement | null>(null);
+
+  $effect(() => {
+    if (!box) return;
+    return watch(box, (n) => {
+      near = n;
+      if (!n) loaded = false;
+    });
+  });
   const src = $derived(card.image_faces > face ? cardImageUrl(card.printing_id, size, face) : null);
   $effect(() => {
     // Reset when the card or face changes.
@@ -22,7 +55,7 @@
   });
 </script>
 
-<div class={["card", { loaded }]}>
+<div class={["card", { loaded }]} bind:this={box}>
   {#if !loaded}
     <div class="placeholder" aria-hidden={src && !failed ? "true" : undefined}>
       <div class="head">
@@ -40,7 +73,7 @@
       {/if}
     </div>
   {/if}
-  {#if src && !failed}
+  {#if src && !failed && near}
     <img
       {src}
       alt={card.name}

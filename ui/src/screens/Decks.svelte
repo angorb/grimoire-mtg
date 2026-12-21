@@ -7,6 +7,8 @@
   import { formatDateTime } from "../lib/format";
   import { library } from "../lib/deck.svelte";
   import { ask } from "../lib/ask.svelte";
+  import { shell } from "../lib/shell.svelte";
+  import { tick } from "svelte";
 
   // The deck library (DECK-01): folders, decks, trash.
   let { onopen }: { onopen: (id: number) => void } = $props();
@@ -14,6 +16,15 @@
   /** "all", "trash", or a folder id. */
   let place = $state<"all" | "trash" | number>("all");
   let creating = $state(false);
+  let nameInput = $state<HTMLInputElement | null>(null);
+
+  // "New deck" from the keyboard or the palette shows the form, focused.
+  $effect(() => {
+    if (!shell.newDeck) return;
+    shell.newDeck = false;
+    creating = true;
+    void tick().then(() => nameInput?.focus());
+  });
   let newName = $state("");
   let newFormat = $state<DeckFormat>("commander");
   let filter = $state("");
@@ -121,7 +132,16 @@
 
 <div class="library">
   <aside aria-label="Folders">
-    <button class="primary new" onclick={() => (creating = true)}>New deck</button>
+    <button
+      class="primary new"
+      onclick={async () => {
+        creating = true;
+        await tick();
+        nameInput?.focus();
+      }}
+    >
+      New deck
+    </button>
     <button class="new" onclick={() => importer.start()}>Import a list…</button>
     <ul>
       <li>
@@ -180,7 +200,7 @@
       <form class="create" onsubmit={createDeck}>
         <label>
           Name
-          <input bind:value={newName} placeholder="New deck" />
+          <input bind:this={nameInput} bind:value={newName} placeholder="New deck" />
         </label>
         <label>
           Format
@@ -318,7 +338,7 @@
   .filter {
     font: inherit;
     padding: 0.3rem 0.6rem;
-    border: 1px solid var(--border);
+    border: 1px solid var(--control-border);
     border-radius: 6px;
     background: var(--surface);
     color: var(--text);
@@ -343,7 +363,7 @@
   .create input {
     font: inherit;
     padding: 0.3rem 0.5rem;
-    border: 1px solid var(--border);
+    border: 1px solid var(--control-border);
     border-radius: 6px;
     background: var(--bg);
     color: var(--text);

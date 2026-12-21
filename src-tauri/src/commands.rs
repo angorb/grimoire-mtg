@@ -118,7 +118,8 @@ pub fn open_link(app: AppHandle, link: ExternalLink) -> CmdResult<()> {
 /// app successfully, proving the binary launched and the UI loaded (M0 exit criteria).
 #[tauri::command]
 pub fn app_ready(app: AppHandle, state: State<'_, AppState>) {
-    tracing::info!("frontend ready");
+    let startup_ms = state.started.elapsed().as_millis();
+    tracing::info!(startup_ms, "frontend ready");
     if state.smoke_test {
         tracing::info!("smoke test passed; exiting");
         app.exit(0);
