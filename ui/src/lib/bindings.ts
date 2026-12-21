@@ -139,6 +139,8 @@ export const commands = {
 	collectionUndo: (query: string, options?: InvokeOptions) => typedError<CollectionView_Serialize, AppError>(__TAURI_INVOKE("collection_undo", { query }, options)),
 	collectionRedo: (query: string, options?: InvokeOptions) => typedError<CollectionView_Serialize, AppError>(__TAURI_INVOKE("collection_redo", { query }, options)),
 	collectionChoices: (options?: InvokeOptions) => __TAURI_INVOKE<CollectionChoices>("collection_choices", undefined, options),
+	/** How many copies of a card are owned, and which decks play it. */
+	cardInLibrary: (oracleId: string, options?: InvokeOptions) => typedError<CardInLibrary, AppError>(__TAURI_INVOKE("card_in_library", { oracleId }, options)),
 	collectionFormats: (options?: InvokeOptions) => __TAURI_INVOKE<CollectionFormatInfo[]>("collection_formats", undefined, options),
 	/** The library as a file's text, for the preview and the clipboard. */
 	collectionExport: (format: string, options?: InvokeOptions) => typedError<CollectionExportView, AppError>(__TAURI_INVOKE("collection_export", { format }, options)),
@@ -221,6 +223,14 @@ export type CandidateView = {
 	oracle_id: string,
 	name: string,
 	score: number,
+};
+
+/**  One card's place in the library and in decks (LIB-02, LIB-03). */
+export type CardInLibrary = {
+	real: number,
+	proxy: number,
+	/**  Decks that play the card, by name; not maybeboards or trashed decks. */
+	decks: DeckUseView[],
 };
 
 /**  The choices the editor offers. */
@@ -597,6 +607,12 @@ export type DeckSynergyView_Deserialize = {
 export type DeckSynergyView_Serialize = {
 	themes: ThemeView[],
 	suggestions: SynergyGroupView_Serialize[],
+};
+
+export type DeckUseView = {
+	deck_id: number,
+	deck_name: string,
+	quantity: number,
 };
 
 export type DeckView = DeckView_Serialize | DeckView_Deserialize;

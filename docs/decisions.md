@@ -81,3 +81,5 @@ Small decisions not covered by `requirements.md` §13. One line each: date, deci
 | 2026-12-20 | The library backup is a Grimoire JSON file with `"grimoire": "library"`, not a section inside deck files. | There is no whole-app backup file yet; a separate kind reuses the importer and keeps deck files unchanged. |
 | 2026-12-20 | Library exports for Archidekt and ManaBox leave proxies out and say how many. | Neither tool records proxies, so they would come back as real cards. |
 | 2026-12-20 | Collection CSV fixtures are hand-made from each tool's documented headers, like the decklist fixtures. | No real exports were available; replace them when there are (LIB-07 asks for real ones). |
+| 2026-12-21 | Glossary is its own screen after Library (HELP-08), so Card data, Settings and About move to Mod+5, 6 and 7. | User asked for a searchable reference tab; shortcuts keep following the navigation order. |
+| 2026-12-21 | After an add, the library button shows "Added" and ignores clicks for 1.2 s, and a message offers Undo. | Repeat clicks were adding copies by accident; a second copy is still one more click after the pause. |

@@ -12,6 +12,7 @@
   /* Edges of text fields and selects: 3:1 against the background (WCAG 1.4.11). */
   --control-border: #847b93;
   --ok: #2f7d32;
+  --hover: color-mix(in srgb, var(--accent) 12%, var(--surface));
   font-family:
     system-ui,
     -apple-system,
@@ -103,10 +104,24 @@ button {
   cursor: pointer;
 }
 
+/* Hover and press feedback. :where() keeps these as weak as `button`, so
+   pressed toggles and borderless buttons keep their own look. */
+button:where(:hover:not(:disabled)) {
+  background: var(--hover);
+}
+
+button:where(:active:not(:disabled)) {
+  transform: translateY(1px);
+}
+
 button.primary {
   background: var(--accent);
   color: var(--accent-text);
   border-color: var(--accent);
+}
+
+button.primary:where(:hover:not(:disabled)) {
+  background: color-mix(in srgb, var(--accent) 88%, var(--text));
 }
 
 button:disabled {

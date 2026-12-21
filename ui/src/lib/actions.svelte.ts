@@ -38,6 +38,7 @@ const SCREENS: [Screen, string][] = [
   ["search", "Search"],
   ["decks", "Decks"],
   ["library", "Library"],
+  ["glossary", "Glossary"],
   ["home", "Card data"],
   ["settings", "Settings"],
   ["about", "About"],

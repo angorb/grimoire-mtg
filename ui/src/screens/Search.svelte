@@ -13,6 +13,7 @@
   import { unwrap } from "../lib/api";
   import { deck } from "../lib/deck.svelte";
   import { collection, newItem } from "../lib/collection.svelte";
+  import CardInLibrary from "../lib/CardInLibrary.svelte";
   import OracleText from "../lib/OracleText.svelte";
   import SynergyGroups from "../lib/SynergyGroups.svelte";
   import CardImage from "../lib/CardImage.svelte";
@@ -162,7 +163,8 @@
       const card = search.items[i];
       if (card) {
         e.preventDefault();
-        addToLibrary(card, e.shiftKey ? "proxy" : "real");
+        // Holding the key down must not keep adding copies.
+        if (!e.repeat) void addToLibrary(card, e.shiftKey ? "proxy" : "real");
         return;
       }
     }
@@ -260,7 +262,9 @@
 
   /** One copy into the library; a specific printing in "every printing" mode. */
   function addToLibrary(card: ResultItem, kind: CopyKind) {
-    void collection.add([newItem(card, kind, search.mode === "prints" ? card.printing_id : null)]);
+    return collection.add([
+      newItem(card, kind, search.mode === "prints" ? card.printing_id : null),
+    ]);
   }
 
   function addSelected(zone: Zone) {
@@ -489,15 +493,12 @@
             <button onclick={() => addSelected("maybe")}>Maybe</button>
           </div>
         {/if}
-        <div class="add-buttons" role="group" aria-label="Add to library">
-          <button
-            onclick={() => addToLibrary(selected!, "real")}
-            title={search.mode === "prints" ? "This printing" : "Any printing"}
-          >
-            Add to library
-          </button>
-          <button onclick={() => addToLibrary(selected!, "proxy")}>Add proxy</button>
-        </div>
+        {#key selected.printing_id}
+          <CardInLibrary
+            oracleId={selected.oracle_id}
+            onadd={(kind) => addToLibrary(selected!, kind)}
+          />
+        {/key}
         {#if selected.image_faces > 1}
           <button onclick={() => (face = (face + 1) % selected!.image_faces)}>Flip</button>
         {/if}

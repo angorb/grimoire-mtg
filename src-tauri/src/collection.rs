@@ -409,6 +409,45 @@ pub fn collection_redo(
     build_view(&state, &history, &query)
 }
 
+/// One card's place in the library and in decks (LIB-02, LIB-03).
+#[derive(Debug, Clone, Default, Serialize, specta::Type)]
+pub struct CardInLibrary {
+    pub real: u32,
+    pub proxy: u32,
+    /// Decks that play the card, by name; not maybeboards or trashed decks.
+    pub decks: Vec<DeckUseView>,
+}
+
+#[derive(Debug, Clone, Serialize, specta::Type)]
+pub struct DeckUseView {
+    pub deck_id: u32,
+    pub deck_name: String,
+    pub quantity: u32,
+}
+
+/// How many copies of a card are owned, and which decks play it.
+#[tauri::command]
+pub fn card_in_library(state: State<'_, AppState>, oracle_id: String) -> CmdResult<CardInLibrary> {
+    let db = state.user_db.lock().map_err(|_| lock_err())?;
+    let err = |e| db_error("The library could not be read.", e);
+    let owned = db.library_holdings().map_err(err)?.get(&oracle_id);
+    let decks = db
+        .card_uses(&[&oracle_id])
+        .map_err(err)?
+        .into_iter()
+        .map(|u| DeckUseView {
+            deck_id: id_out(u.deck_id),
+            deck_name: u.deck_name,
+            quantity: u.quantity,
+        })
+        .collect();
+    Ok(CardInLibrary {
+        real: owned.real,
+        proxy: owned.proxy,
+        decks,
+    })
+}
+
 /// The choices the editor offers.
 #[derive(Debug, Clone, Serialize, specta::Type)]
 pub struct CollectionChoices {

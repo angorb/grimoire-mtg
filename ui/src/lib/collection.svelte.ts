@@ -70,7 +70,12 @@ class Collection {
   error = $state<AppError | null>(null);
   loading = $state(false);
   choices = $state<CollectionChoices | null>(null);
+  /** Goes up with every change, so views showing counts know to reload. */
+  version = $state(0);
+  /** The latest add, shown briefly with an Undo button. */
+  added = $state<string | null>(null);
   #seq = 0;
+  #addedTimer: ReturnType<typeof setTimeout> | null = null;
 
   async #run(call: () => ReturnType<typeof commands.collectionList>): Promise<boolean> {
     const seq = ++this.#seq;
@@ -92,8 +97,17 @@ class Collection {
 
   /** Deck marks and library-aware searches follow a change (LIB-04, LIB-06). */
   #changed() {
+    this.version++;
+    // Undo in the "added" message must only ever undo that add.
+    this.dismissAdded();
     if (deck.view) void deck.open(deck.view.id);
     search.libraryChanged();
+  }
+
+  dismissAdded() {
+    if (this.#addedTimer) clearTimeout(this.#addedTimer);
+    this.#addedTimer = null;
+    this.added = null;
   }
 
   async load() {
@@ -107,21 +121,33 @@ class Collection {
   }
 
   /** Adds copies; announces it for screen readers (LIB-03, NFR-05). */
-  async add(items: LibraryItem[]) {
-    if (!items.length) return;
+  async add(items: LibraryItem[]): Promise<boolean> {
+    if (!items.length) return false;
     const ok = await this.#run(() => commands.collectionAdd(items, this.query));
-    if (!ok) return;
+    if (!ok) return false;
     this.#changed();
     const copies = items.reduce((n, i) => n + i.quantity, 0);
     const what = items.length === 1 ? (items[0]?.name ?? "") : `${items.length} cards`;
     const proxies = items.every((i) => i.kind === "proxy");
-    shell.announce(
-      `Added ${copies} ${proxies ? (copies === 1 ? "proxy" : "proxies") : copies === 1 ? "copy" : "copies"} of ${what} to your library`,
-    );
+    const text = `Added ${copies} ${proxies ? (copies === 1 ? "proxy" : "proxies") : copies === 1 ? "copy" : "copies"} of ${what} to your library`;
+    this.added = text;
+    this.#addedTimer = setTimeout(() => this.dismissAdded(), 6000);
+    shell.announce(text);
+    return true;
   }
 
-  async update(id: number, item: LibraryItem) {
-    if (await this.#run(() => commands.collectionUpdate(id, item, this.query))) this.#changed();
+  /** Returns the line's id afterward: a new one when its identity changed. */
+  async update(id: number, item: LibraryItem): Promise<number | null> {
+    if (!(await this.#run(() => commands.collectionUpdate(id, item, this.query)))) return null;
+    this.#changed();
+    const same = (r: LibraryItem) =>
+      r.oracle_id === item.oracle_id &&
+      r.printing_id === item.printing_id &&
+      r.kind === item.kind &&
+      r.finish === item.finish &&
+      r.language === item.language &&
+      r.condition === item.condition;
+    return this.view?.rows.find((r) => same(r.item))?.id ?? null;
   }
 
   async remove(ids: number[], name: string) {

@@ -132,17 +132,6 @@
 
 <div class="library">
   <aside aria-label="Folders">
-    <button
-      class="primary new"
-      onclick={async () => {
-        creating = true;
-        await tick();
-        nameInput?.focus();
-      }}
-    >
-      New deck
-    </button>
-    <button class="new" onclick={() => importer.start()}>Import a list…</button>
     <ul>
       <li>
         <button aria-current={place === "all" ? "true" : undefined} onclick={() => (place = "all")}>
@@ -194,6 +183,17 @@
         aria-label="Find a deck"
         bind:value={filter}
       />
+      <button onclick={() => importer.start()}>Import a list…</button>
+      <button
+        class="primary"
+        onclick={async () => {
+          creating = true;
+          await tick();
+          nameInput?.focus();
+        }}
+      >
+        New deck
+      </button>
     </div>
 
     {#if creating}
@@ -302,7 +302,7 @@
   aside ul {
     list-style: none;
     padding: 0;
-    margin: 0.75rem 0;
+    margin: 0 0 0.75rem;
     display: grid;
     gap: 0.1rem;
   }
@@ -319,9 +319,6 @@
     background: var(--surface);
     border-color: var(--border);
     font-weight: 600;
-  }
-  .new {
-    width: 100%;
   }
   .head {
     display: flex;
